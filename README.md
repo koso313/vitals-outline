@@ -76,7 +76,7 @@ a fixed pixel size.
 | Values on brackets | Which vitals show a number, its style and size, and whether it scales with the character |
 | Prayer icons | The active-prayer row: size, spacing, distance and nudges, and hiding overheads |
 | Boost icons | Boosted combat levels, their per-skill colours, layout and placement, and the optional slayer task count |
-| Bar icons | The skill icon on each bracket: which vitals carry one, its size and its nudges |
+| Bar icons | The orb icon on each bracket: which vitals carry one, its size and nudges, and lighting it up while that vital is active |
 
 **Width** and **Height** are shares of your character rather than fixed pixels — 100
 sits exactly on them, above that gives clearance. **Return length** sets how far the
@@ -109,9 +109,14 @@ only when it recovers, so a stat hovering on the line does not chatter.
   hand rather than from a fixed percentage, falling back to the fixed figure for a
   weapon that is not in the table.
 - The run energy icon is read live off the run orb, so it shows whatever the game is
-  showing — walking or running, and the stamina symbol while a stamina is up. The
-  other three icons are named constants; run is not, because the API names only its
-  two stamina states and the walking variant has no name to ask for.
+  showing — walking or running, and the stamina symbol while a stamina is up.
+- **Brighten when active** lights an icon up while its vital is doing something:
+  hitpoints as a hit lands, fading out over the same moment the bracket's damage
+  flash uses; prayer for as long as any prayer is on; special attack once it is
+  armed. It is drawn as a white copy of the sprite laid over the original, so only
+  the artwork lights and the padding stays clear. The hitpoints light does not
+  depend on **Flash on damage** — turning the bracket's flash off leaves the icon
+  working.
 - Boost icons show only your true boosts. A combined potion supersedes the singles
   it contains, so a divine super combat does not also list attack, strength and
   defence.

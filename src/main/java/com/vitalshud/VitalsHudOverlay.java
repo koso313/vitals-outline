@@ -29,6 +29,7 @@ import net.runelite.api.Prayer;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.SpriteID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.SpriteManager;
@@ -170,6 +171,12 @@ public class VitalsHudOverlay extends Overlay
 	 * Where each sprite's artwork sits inside its image, measured once and kept.
 	 */
 	private final Map<Integer, Point2D.Double> artCentres = new HashMap<>();
+
+	/**
+	 * White copies of the bar sprites, built on first use and kept, for lighting
+	 * an icon up without rebuilding an image every frame.
+	 */
+	private final Map<Integer, BufferedImage> whiteMasks = new HashMap<>();
 
 	/**
 	 * What the config says about each vital, read once at the top of the frame so
@@ -608,7 +615,7 @@ public class VitalsHudOverlay extends Overlay
 
 		// The anchor is where the artwork centres, which is also where the value
 		// centres, so the two line up whatever padding the sprite carries.
-		barIcons.add(new BarIcon(barSprite(type), anchor.x, anchor.y, size));
+		barIcons.add(new BarIcon(barSprite(type), anchor.x, anchor.y, size, iconBrightness(type)));
 	}
 
 	private static double edgeX(Rectangle2D bounds, BracketSide side)
@@ -629,7 +636,108 @@ public class VitalsHudOverlay extends Overlay
 			if (image != null)
 			{
 				drawIconCentred(graphics, icon.sprite, image, icon.x, icon.y, icon.size);
+				brighten(graphics, icon, image);
 			}
+		}
+	}
+
+	/**
+	 * Lights an icon up while its vital is doing something.
+	 *
+	 * <p>Drawn as a white copy of the sprite laid over the original at partial
+	 * opacity, so only the artwork lights up and its transparent padding stays
+	 * transparent. Recolouring the sprite itself would need a fresh image every
+	 * frame as a fading flash moves; one white copy per sprite, kept, does not.
+	 */
+	private void brighten(Graphics2D graphics, BarIcon icon, BufferedImage image)
+	{
+		if (icon.brightness <= 0f)
+		{
+			return;
+		}
+
+		BufferedImage mask = whiteMask(icon.sprite, image);
+		if (mask == null)
+		{
+			return;
+		}
+
+		Composite previous = graphics.getComposite();
+
+		// Folded into whatever opacity the readouts are already drawn at, rather
+		// than replacing it, so a lit icon does not punch through a faded HUD.
+		float carried = previous instanceof AlphaComposite
+			? ((AlphaComposite) previous).getAlpha() : 1f;
+
+		graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+			Math.min(1f, carried * icon.brightness)));
+
+		drawIconCentred(graphics, icon.sprite, mask, icon.x, icon.y, icon.size);
+
+		graphics.setComposite(previous);
+	}
+
+	/**
+	 * A white copy of a sprite carrying its original transparency, measured once
+	 * per sprite and kept.
+	 */
+	private BufferedImage whiteMask(int spriteId, BufferedImage icon)
+	{
+		BufferedImage cached = whiteMasks.get(spriteId);
+		if (cached != null)
+		{
+			return cached;
+		}
+
+		int width = icon.getWidth();
+		int height = icon.getHeight();
+
+		if (width <= 0 || height <= 0)
+		{
+			return null;
+		}
+
+		BufferedImage mask = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+
+		for (int y = 0; y < height; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				mask.setRGB(x, y, (icon.getRGB(x, y) & 0xff000000) | 0x00ffffff);
+			}
+		}
+
+		whiteMasks.put(spriteId, mask);
+
+		return mask;
+	}
+
+	/**
+	 * How brightly a vital's icon should be lit, 0 for not at all.
+	 *
+	 * <p>Each vital lights for its own reason: hitpoints as a hit lands, fading
+	 * with the same flash the bracket uses; prayer for as long as a prayer is on;
+	 * special attack once it is armed.
+	 */
+	private float iconBrightness(VitalType type)
+	{
+		if (!config.barIconsBrighten())
+		{
+			return 0f;
+		}
+
+		float strength = config.barIconsBrightenStrength() / 100f;
+
+		switch (type)
+		{
+			case HITPOINTS:
+				return plugin.damageFade() * strength;
+			case PRAYER:
+				return plugin.isPrayerActive() ? strength : 0f;
+			case SPECIAL:
+				return client.getVarpValue(VarPlayerID.SA_ATTACK) == 1 ? strength : 0f;
+			default:
+				return 0f;
 		}
 	}
 
@@ -642,13 +750,15 @@ public class VitalsHudOverlay extends Overlay
 		final int x;
 		final int y;
 		final int size;
+		final float brightness;
 
-		BarIcon(int sprite, int x, int y, int size)
+		BarIcon(int sprite, int x, int y, int size, float brightness)
 		{
 			this.sprite = sprite;
 			this.x = x;
 			this.y = y;
 			this.size = size;
+			this.brightness = brightness;
 		}
 	}
 

@@ -768,11 +768,17 @@ public class VitalsHudPlugin extends Plugin
 	 */
 	float hitFlash()
 	{
-		if (!config.hitFlash())
-		{
-			return 0f;
-		}
+		return config.hitFlash() ? damageFade() : 0f;
+	}
 
+	/**
+	 * How recently a hit landed, 1 the moment it does and fading to 0.
+	 *
+	 * <p>Kept separate from the flash so that anything else keying off a hit is
+	 * not switched off by the bracket's own flash setting.
+	 */
+	float damageFade()
+	{
 		long age = System.currentTimeMillis() - lastDamageMillis;
 		if (age < 0 || age > FLASH_MILLIS)
 		{
