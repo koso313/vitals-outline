@@ -26,6 +26,7 @@ import net.runelite.api.Point;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.gameval.SpriteID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -129,6 +130,12 @@ public class VitalsHudOverlay extends Overlay
 	private final List<BarLabel> barLabels = new ArrayList<>(VitalType.values().length);
 
 	/**
+	 * Skill icons sitting on the bars, queued alongside the values so they take
+	 * the same opacity.
+	 */
+	private final List<BarIcon> barIcons = new ArrayList<>(VitalType.values().length);
+
+	/**
 	 * Where each bracket sits this frame, for the icon rows to hang off.
 	 */
 	private Rectangle2D prayerBounds;
@@ -229,6 +236,7 @@ public class VitalsHudOverlay extends Overlay
 		double clearance = thickness * 2.5d;
 
 		barLabels.clear();
+		barIcons.clear();
 		prayerBounds = null;
 		hitpointsBounds = null;
 
@@ -267,6 +275,8 @@ public class VitalsHudOverlay extends Overlay
 			{
 				queueBarValue(type, bounds, side);
 			}
+
+			queueBarIcon(type, bounds, side);
 		}
 
 		drawExtras(graphics, frame);
@@ -569,6 +579,70 @@ public class VitalsHudOverlay extends Overlay
 			config.matchTextColors() ? configuredColor(type) : Color.WHITE,
 			(int) Math.round(x) + outwardX(side, distance) + valueNudgeX(type),
 			(int) Math.round(y) + outwardY(side, distance) + valueNudgeY(type)));
+	}
+
+	/**
+	 * Notes a vital's skill icon on the middle of its own bar, to be drawn once
+	 * the bars are done.
+	 */
+	private void queueBarIcon(VitalType type, Rectangle2D bounds, BracketSide side)
+	{
+		if (!showsBarIcon(type))
+		{
+			return;
+		}
+
+		int size = sized(barIconSize(type), config.barIconsScale());
+
+		// The middle of the bar's long side, which the nudges then move from.
+		double x = side.isUpright() ? edgeX(bounds, side) : bounds.getCenterX();
+		double y = side.isUpright() ? bounds.getCenterY() : edgeY(bounds, side);
+
+		barIcons.add(new BarIcon(barSprite(type),
+			(int) Math.round(x) - size / 2 + barIconX(type),
+			(int) Math.round(y) - size / 2 + barIconY(type),
+			size));
+	}
+
+	private static double edgeX(Rectangle2D bounds, BracketSide side)
+	{
+		return side == BracketSide.LEFT ? bounds.getMinX() : bounds.getMaxX();
+	}
+
+	private static double edgeY(Rectangle2D bounds, BracketSide side)
+	{
+		return side == BracketSide.TOP ? bounds.getMinY() : bounds.getMaxY();
+	}
+
+	private void drawBarIcons(Graphics2D graphics)
+	{
+		for (BarIcon icon : barIcons)
+		{
+			BufferedImage image = spriteManager.getSprite(icon.sprite, 0);
+			if (image != null)
+			{
+				drawIcon(graphics, image, icon.x, icon.y, icon.size);
+			}
+		}
+	}
+
+	/**
+	 * A skill icon waiting to be drawn on its bar.
+	 */
+	private static final class BarIcon
+	{
+		final int sprite;
+		final int x;
+		final int y;
+		final int size;
+
+		BarIcon(int sprite, int x, int y, int size)
+		{
+			this.sprite = sprite;
+			this.x = x;
+			this.y = y;
+			this.size = size;
+		}
 	}
 
 	/**
@@ -963,6 +1037,7 @@ public class VitalsHudOverlay extends Overlay
 			drawPrayers(graphics, centerX, below ? y : y - chip, chip, false);
 		}
 
+		drawBarIcons(graphics);
 		drawBarValues(graphics);
 		drawAttachedPrayers(graphics);
 		drawBoosts(graphics);
@@ -1506,6 +1581,89 @@ public class VitalsHudOverlay extends Overlay
 		int cost = plugin.getSpecialCost();
 
 		return config.specReadyFromWeapon() && cost > 0 ? cost : config.specReadyAt();
+	}
+
+	/**
+	 * The icon the game puts on that vital's own orb, so the bars carry the same
+	 * symbols the orbs do rather than a mix of orb and skill-tab artwork.
+	 */
+	private int barSprite(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return SpriteID.OrbIcon.HITPOINTS;
+			case PRAYER:
+				return SpriteID.OrbIcon.PRAYER;
+			case RUN:
+				// The orb itself switches symbol while a stamina is up, so this
+				// follows it rather than showing the ordinary boot throughout.
+				return client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0
+					? SpriteID.OrbIcon.RUN_ICON_SLOWED_DEPLETION
+					: SpriteID.OrbIcon.RUN;
+			default:
+				return SpriteID.OrbIcon.SPECIAL;
+		}
+	}
+
+	private boolean showsBarIcon(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsBarIcon();
+			case PRAYER:
+				return config.prayerBarIcon();
+			case RUN:
+				return config.runBarIcon();
+			default:
+				return config.specialBarIcon();
+		}
+	}
+
+	private int barIconSize(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsBarIconSize();
+			case PRAYER:
+				return config.prayerBarIconSize();
+			case RUN:
+				return config.runBarIconSize();
+			default:
+				return config.specialBarIconSize();
+		}
+	}
+
+	private int barIconX(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsBarIconX();
+			case PRAYER:
+				return config.prayerBarIconX();
+			case RUN:
+				return config.runBarIconX();
+			default:
+				return config.specialBarIconX();
+		}
+	}
+
+	private int barIconY(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsBarIconY();
+			case PRAYER:
+				return config.prayerBarIconY();
+			case RUN:
+				return config.runBarIconY();
+			default:
+				return config.specialBarIconY();
+		}
 	}
 
 	private boolean showsBarValue(VitalType type)

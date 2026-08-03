@@ -99,6 +99,14 @@ public interface VitalsHudConfig extends Config
 	)
 	String boostsSection = "boostsSection";
 
+	@ConfigSection(
+		name = "Bar icons",
+		description = "The orb icons on their matching bars",
+		position = 11,
+		closedByDefault = true
+	)
+	String barIconsSection = "barIconsSection";
+
 	// ---------------------------------------------------------------- Segments
 
 	@Alpha
@@ -400,18 +408,19 @@ public interface VitalsHudConfig extends Config
 		return 106;
 	}
 
-	@Range(min = 5, max = 50)
+	@Range(min = 0, max = 50)
 	@ConfigItem(
 		keyName = "footLength",
 		name = "Return length (%)",
-		description = "Length of the short turn at each end of a bracket, as a share of its long side."
-			+ " Capped so the two returns can never meet",
+		description = "Length of the short turn at each end of a bar, as a share of its long side."
+			+ " Zero leaves four plain bars with no corners; anything above turns them into"
+			+ " brackets. Capped so two returns can never meet",
 		section = outlineSection,
 		position = 4
 	)
 	default int footLength()
 	{
-		return 25;
+		return 0;
 	}
 
 	@Range(min = 0, max = 20)
@@ -1470,6 +1479,226 @@ public interface VitalsHudConfig extends Config
 		position = 15
 	)
 	default int boostNudgeY()
+	{
+		return 0;
+	}
+
+	// -------------------------------------------------------------- Bar icons
+
+	@ConfigItem(
+		keyName = "barIconsScale",
+		name = "Scale with character",
+		description = "Grow and shrink the icons with your character as you zoom, so they stay in"
+			+ " proportion to the bar they sit on",
+		section = barIconsSection,
+		position = 0
+	)
+	default boolean barIconsScale()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "hitpointsBarIcon",
+		name = "Hitpoints icon",
+		description = "Put the hitpoints orb icon on the hitpoints bar",
+		section = barIconsSection,
+		position = 1
+	)
+	default boolean hitpointsBarIcon()
+	{
+		return false;
+	}
+
+	@Range(min = 6, max = 40)
+	@ConfigItem(
+		keyName = "hitpointsBarIconSize",
+		name = "Hitpoints size",
+		description = "Size of the hitpoints icon, in pixels",
+		section = barIconsSection,
+		position = 2
+	)
+	default int hitpointsBarIconSize()
+	{
+		return 16;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "hitpointsBarIconX",
+		name = "Hitpoints nudge X",
+		description = "Moves the hitpoints icon sideways along or off its bar",
+		section = barIconsSection,
+		position = 3
+	)
+	default int hitpointsBarIconX()
+	{
+		return 0;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "hitpointsBarIconY",
+		name = "Hitpoints nudge Y",
+		description = "Moves the hitpoints icon up or down its bar",
+		section = barIconsSection,
+		position = 4
+	)
+	default int hitpointsBarIconY()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "prayerBarIcon",
+		name = "Prayer icon",
+		description = "Put the prayer orb icon on the prayer bar",
+		section = barIconsSection,
+		position = 5
+	)
+	default boolean prayerBarIcon()
+	{
+		return false;
+	}
+
+	@Range(min = 6, max = 40)
+	@ConfigItem(
+		keyName = "prayerBarIconSize",
+		name = "Prayer size",
+		description = "Size of the prayer icon, in pixels",
+		section = barIconsSection,
+		position = 6
+	)
+	default int prayerBarIconSize()
+	{
+		return 16;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "prayerBarIconX",
+		name = "Prayer nudge X",
+		description = "Moves the prayer icon sideways along or off its bar",
+		section = barIconsSection,
+		position = 7
+	)
+	default int prayerBarIconX()
+	{
+		return 0;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "prayerBarIconY",
+		name = "Prayer nudge Y",
+		description = "Moves the prayer icon up or down its bar",
+		section = barIconsSection,
+		position = 8
+	)
+	default int prayerBarIconY()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "runBarIcon",
+		name = "Run energy icon",
+		description = "Put the run icon on the run energy bar. It switches to the stamina symbol"
+			+ " while a stamina potion is up, as the orb does",
+		section = barIconsSection,
+		position = 9
+	)
+	default boolean runBarIcon()
+	{
+		return false;
+	}
+
+	@Range(min = 6, max = 40)
+	@ConfigItem(
+		keyName = "runBarIconSize",
+		name = "Run energy size",
+		description = "Size of the run energy icon, in pixels",
+		section = barIconsSection,
+		position = 10
+	)
+	default int runBarIconSize()
+	{
+		return 16;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "runBarIconX",
+		name = "Run energy nudge X",
+		description = "Moves the run energy icon sideways along or off its bar",
+		section = barIconsSection,
+		position = 11
+	)
+	default int runBarIconX()
+	{
+		return 0;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "runBarIconY",
+		name = "Run energy nudge Y",
+		description = "Moves the run energy icon up or down its bar",
+		section = barIconsSection,
+		position = 12
+	)
+	default int runBarIconY()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "specialBarIcon",
+		name = "Special attack icon",
+		description = "Put the special attack orb icon on the special attack bar",
+		section = barIconsSection,
+		position = 13
+	)
+	default boolean specialBarIcon()
+	{
+		return false;
+	}
+
+	@Range(min = 6, max = 40)
+	@ConfigItem(
+		keyName = "specialBarIconSize",
+		name = "Special attack size",
+		description = "Size of the special attack icon, in pixels",
+		section = barIconsSection,
+		position = 14
+	)
+	default int specialBarIconSize()
+	{
+		return 16;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "specialBarIconX",
+		name = "Special attack nudge X",
+		description = "Moves the special attack icon sideways along or off its bar",
+		section = barIconsSection,
+		position = 15
+	)
+	default int specialBarIconX()
+	{
+		return 0;
+	}
+
+	@Range(min = -200, max = 200)
+	@ConfigItem(
+		keyName = "specialBarIconY",
+		name = "Special attack nudge Y",
+		description = "Moves the special attack icon up or down its bar",
+		section = barIconsSection,
+		position = 16
+	)
+	default int specialBarIconY()
 	{
 		return 0;
 	}
