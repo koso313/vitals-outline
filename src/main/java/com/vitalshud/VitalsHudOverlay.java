@@ -11,11 +11,13 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.Shape;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
@@ -25,8 +27,10 @@ import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -112,6 +116,11 @@ public class VitalsHudOverlay extends Overlay
 	private static final float MIN_SCALE = 0.25f;
 	private static final float MAX_SCALE = 6f;
 
+	/**
+	 * Alpha at which a pixel counts as part of a sprite rather than its padding.
+	 */
+	private static final int OPAQUE_ENOUGH = 24;
+
 	private final Client client;
 	private final VitalsHudPlugin plugin;
 	private final VitalsHudConfig config;
@@ -158,6 +167,11 @@ public class VitalsHudOverlay extends Overlay
 	 * choose to follow it.
 	 */
 	private float renderScale = 1f;
+
+	/**
+	 * Where each sprite's artwork sits inside its image, measured once and kept.
+	 */
+	private final Map<Integer, Point2D.Double> artCentres = new HashMap<>();
 
 	@Inject
 	private VitalsHudOverlay(Client client, VitalsHudPlugin plugin, VitalsHudConfig config,
@@ -546,42 +560,30 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		// The middle of the bracket's long side, which is the part that reads as
-		// belonging to that vital rather than to the frame as a whole.
-		double x;
-		double y;
-
-		switch (side)
-		{
-			case LEFT:
-				x = bounds.getMinX();
-				y = bounds.getCenterY();
-				break;
-			case RIGHT:
-				x = bounds.getMaxX();
-				y = bounds.getCenterY();
-				break;
-			case TOP:
-				x = bounds.getCenterX();
-				y = bounds.getMinY();
-				break;
-			default:
-				x = bounds.getCenterX();
-				y = bounds.getMaxY();
-				break;
-		}
-
-		// Pushed away from the character along whichever side the bar took, so
-		// moving a vital to another side carries its value with it. The distance
-		// and the nudges scale alongside the text, so a value placed over an icon
-		// stays over it at every zoom rather than drifting off.
-		boolean scaleValues = config.barValueScale();
-		int distance = scaled(config.barValueDistance(), scaleValues);
+		// The value sits where that vital's icon sits, so moving the icon carries
+		// the number with it and the two never have to be lined up twice. It holds
+		// even with the icon switched off, leaving the number where it was placed.
+		java.awt.Point anchor = barAnchor(type, bounds, side);
 
 		barLabels.add(new BarLabel(value,
 			config.matchTextColors() ? configuredColor(type) : Color.WHITE,
-			(int) Math.round(x) + outwardX(side, distance) + scaled(valueNudgeX(type), scaleValues),
-			(int) Math.round(y) + outwardY(side, distance) + scaled(valueNudgeY(type), scaleValues)));
+			anchor.x, anchor.y));
+	}
+
+	/**
+	 * The point a vital's icon and value share: the middle of its bar, moved by
+	 * that vital's nudges.
+	 */
+	private java.awt.Point barAnchor(VitalType type, Rectangle2D bounds, BracketSide side)
+	{
+		double x = side.isUpright() ? edgeX(bounds, side) : bounds.getCenterX();
+		double y = side.isUpright() ? bounds.getCenterY() : edgeY(bounds, side);
+
+		boolean scaleIcons = config.barIconsScale();
+
+		return new java.awt.Point(
+			(int) Math.round(x) + scaled(barIconX(type), scaleIcons),
+			(int) Math.round(y) + scaled(barIconY(type), scaleIcons));
 	}
 
 	/**
@@ -595,17 +597,12 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		boolean scaleIcons = config.barIconsScale();
-		int size = sized(barIconSize(type), scaleIcons);
+		int size = sized(barIconSize(type), config.barIconsScale());
+		java.awt.Point anchor = barAnchor(type, bounds, side);
 
-		// The middle of the bar's long side, which the nudges then move from.
-		double x = side.isUpright() ? edgeX(bounds, side) : bounds.getCenterX();
-		double y = side.isUpright() ? bounds.getCenterY() : edgeY(bounds, side);
-
-		barIcons.add(new BarIcon(barSprite(type),
-			(int) Math.round(x) - size / 2 + scaled(barIconX(type), scaleIcons),
-			(int) Math.round(y) - size / 2 + scaled(barIconY(type), scaleIcons),
-			size));
+		// The anchor is where the artwork centres, which is also where the value
+		// centres, so the two line up whatever padding the sprite carries.
+		barIcons.add(new BarIcon(barSprite(type), anchor.x, anchor.y, size));
 	}
 
 	private static double edgeX(Rectangle2D bounds, BracketSide side)
@@ -625,13 +622,13 @@ public class VitalsHudOverlay extends Overlay
 			BufferedImage image = spriteManager.getSprite(icon.sprite, 0);
 			if (image != null)
 			{
-				drawIcon(graphics, image, icon.x, icon.y, icon.size);
+				drawIconCentred(graphics, icon.sprite, image, icon.x, icon.y, icon.size);
 			}
 		}
 	}
 
 	/**
-	 * A skill icon waiting to be drawn on its bar.
+	 * A skill icon waiting to be drawn, centred on its anchor.
 	 */
 	private static final class BarIcon
 	{
@@ -679,37 +676,7 @@ public class VitalsHudOverlay extends Overlay
 		}
 	}
 
-	private int valueNudgeX(VitalType type)
-	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsValueX();
-			case PRAYER:
-				return config.prayerValueX();
-			case RUN:
-				return config.runValueX();
-			default:
-				return config.specialValueX();
-		}
-	}
-
-	private int valueNudgeY(VitalType type)
-	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsValueY();
-			case PRAYER:
-				return config.prayerValueY();
-			case RUN:
-				return config.runValueY();
-			default:
-				return config.specialValueY();
-		}
-	}
-
-	/**
+			/**
 	 * How many brackets each side is carrying.
 	 */
 	private Map<BracketSide, Integer> sideCounts()
@@ -1456,6 +1423,84 @@ public class VitalsHudOverlay extends Overlay
 			drawWidth, drawHeight, null);
 	}
 
+	/**
+	 * Draws an icon with its artwork centred on a point.
+	 *
+	 * <p>A sprite is rarely centred inside its own image - the heart carries more
+	 * transparent padding on one side than the other - so centring the image box
+	 * leaves the symbol itself off centre, and a number centred on the same point
+	 * looks wrong against it. Measuring where the opaque pixels actually sit fixes
+	 * every sprite at once rather than nudging each one by hand.
+	 */
+	private void drawIconCentred(Graphics2D graphics, int spriteId, BufferedImage icon,
+		int centerX, int centerY, int size)
+	{
+		int width = icon.getWidth();
+		int height = icon.getHeight();
+
+		if (width <= 0 || height <= 0)
+		{
+			return;
+		}
+
+		double fit = Math.min(size / (double) width, size / (double) height);
+		int drawWidth = Math.max(1, (int) Math.round(width * fit));
+		int drawHeight = Math.max(1, (int) Math.round(height * fit));
+
+		Point2D.Double art = artCentre(spriteId, icon);
+
+		graphics.drawImage(icon,
+			centerX - (int) Math.round(art.x * drawWidth),
+			centerY - (int) Math.round(art.y * drawHeight),
+			drawWidth, drawHeight, null);
+	}
+
+	/**
+	 * Where a sprite's visible artwork sits within its image, as a fraction of the
+	 * image's width and height. Measured once per sprite and kept.
+	 */
+	private Point2D.Double artCentre(int spriteId, BufferedImage icon)
+	{
+		Point2D.Double cached = artCentres.get(spriteId);
+		if (cached != null)
+		{
+			return cached;
+		}
+
+		int width = icon.getWidth();
+		int height = icon.getHeight();
+
+		int minX = width;
+		int minY = height;
+		int maxX = -1;
+		int maxY = -1;
+
+		for (int y = 0; y < height; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				if ((icon.getRGB(x, y) >>> 24) < OPAQUE_ENOUGH)
+				{
+					continue;
+				}
+
+				minX = Math.min(minX, x);
+				minY = Math.min(minY, y);
+				maxX = Math.max(maxX, x);
+				maxY = Math.max(maxY, y);
+			}
+		}
+
+		// A sprite that is entirely transparent, or has not finished loading, has
+		// no artwork to measure; its own middle will do.
+		Point2D.Double centre = maxX < 0
+			? new Point2D.Double(0.5d, 0.5d)
+			: new Point2D.Double((minX + maxX + 1) / 2d / width, (minY + maxY + 1) / 2d / height);
+
+		artCentres.put(spriteId, centre);
+		return centre;
+	}
+
 	private BufferedImage icon(Prayer prayer)
 	{
 		Integer spriteId = PrayerIcons.spriteId(prayer);
@@ -1605,26 +1650,45 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
-	 * The icon the game puts on that vital's own orb, so the bars carry the same
-	 * symbols the orbs do rather than a mix of orb and skill-tab artwork.
+	 * The icon that vital's own orb is currently showing.
+	 *
+	 * <p>Read off the orb's icon widget rather than named from a constant. The
+	 * constants are easy to pick wrongly - the one named for the special attack is
+	 * not what the orb draws - and the orb also swaps its own symbol as things
+	 * change, the run icon becoming a stamina icon being the obvious case. Asking
+	 * the orb gets both right without a table of exceptions.
+	 *
+	 * @return the orb's sprite, or a named fallback while the orb is unavailable
 	 */
 	private int barSprite(VitalType type)
 	{
+		int component;
+		int fallback;
+
 		switch (type)
 		{
 			case HITPOINTS:
-				return SpriteID.OrbIcon.HITPOINTS;
+				component = InterfaceID.Orbs.ORB_HEALTH_HEART_ICON;
+				fallback = SpriteID.OrbIcon.HITPOINTS;
+				break;
 			case PRAYER:
-				return SpriteID.OrbIcon.PRAYER;
+				component = InterfaceID.Orbs.PRAYER_ICON;
+				fallback = SpriteID.OrbIcon.PRAYER;
+				break;
 			case RUN:
-				// The orb itself switches symbol while a stamina is up, so this
-				// follows it rather than showing the ordinary boot throughout.
-				return client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0
+				component = InterfaceID.Orbs.RUNENERGY_ICON;
+				fallback = client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0
 					? SpriteID.OrbIcon.RUN_ICON_SLOWED_DEPLETION
 					: SpriteID.OrbIcon.RUN;
+				break;
 			default:
-				return SpriteID.OrbIcon.SPECIAL;
+				component = InterfaceID.Orbs.SPECENERGY_ICON;
+				fallback = SpriteID.OrbIcon.SPECIAL;
+				break;
 		}
+
+		Widget widget = client.getWidget(component);
+		return widget == null || widget.getSpriteId() <= 0 ? fallback : widget.getSpriteId();
 	}
 
 	private boolean showsBarIcon(VitalType type)

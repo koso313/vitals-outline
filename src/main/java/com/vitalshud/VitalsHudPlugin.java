@@ -98,7 +98,10 @@ public class VitalsHudPlugin extends Plugin
 		"showTargetBar", "targetLabel", "targetColor",
 		"showBuffTimers", "showBuffs", "buffIconSize", "buffWrap", "buffLabel",
 		"buffTimerSize", "buffDistance", "buffNudgeX", "buffNudgeY",
-		"boostedColor", "drainedColor", "levelColor"
+		"boostedColor", "drainedColor", "levelColor",
+		"barValueDistance", "hitpointsValueX", "hitpointsValueY",
+		"prayerValueX", "prayerValueY", "runValueX", "runValueY",
+		"specialValueX", "specialValueY"
 	};
 
 	@Inject

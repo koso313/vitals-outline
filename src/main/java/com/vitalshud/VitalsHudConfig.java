@@ -959,125 +959,6 @@ public interface VitalsHudConfig extends Config
 		return 24;
 	}
 
-	@Range(min = 0, max = 60)
-	@ConfigItem(
-		keyName = "barValueDistance",
-		name = "Distance",
-		description = "How far each value sits outside its own bar, in pixels."
-			+ " Zero centres it on the bar, which puts it over the bar's icon;"
-			+ " which way it moves follows the side the bar is on",
-		section = bracketValuesSection,
-		position = 8
-	)
-	default int barValueDistance()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "hitpointsValueX",
-		name = "Hitpoints nudge X",
-		description = "Moves the hitpoints value sideways from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 9
-	)
-	default int hitpointsValueX()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "hitpointsValueY",
-		name = "Hitpoints nudge Y",
-		description = "Moves the hitpoints value up or down from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 10
-	)
-	default int hitpointsValueY()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "prayerValueX",
-		name = "Prayer nudge X",
-		description = "Moves the prayer value sideways from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 11
-	)
-	default int prayerValueX()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "prayerValueY",
-		name = "Prayer nudge Y",
-		description = "Moves the prayer value up or down from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 12
-	)
-	default int prayerValueY()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "runValueX",
-		name = "Run energy nudge X",
-		description = "Moves the run energy value sideways from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 13
-	)
-	default int runValueX()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "runValueY",
-		name = "Run energy nudge Y",
-		description = "Moves the run energy value up or down from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 14
-	)
-	default int runValueY()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "specialValueX",
-		name = "Special attack nudge X",
-		description = "Moves the special attack value sideways from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 15
-	)
-	default int specialValueX()
-	{
-		return 0;
-	}
-
-	@Range(min = -150, max = 150)
-	@ConfigItem(
-		keyName = "specialValueY",
-		name = "Special attack nudge Y",
-		description = "Moves the special attack value up or down from where it would otherwise sit",
-		section = bracketValuesSection,
-		position = 16
-	)
-	default int specialValueY()
-	{
-		return 0;
-	}
-
 	// -------------------------------------------------------- Values in a row
 
 	@ConfigItem(
@@ -1541,7 +1422,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "hitpointsBarIconX",
 		name = "Hitpoints nudge X",
-		description = "Moves the hitpoints icon sideways along or off its bar",
+		description = "Moves the hitpoints icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
 		position = 3
 	)
@@ -1554,7 +1435,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "hitpointsBarIconY",
 		name = "Hitpoints nudge Y",
-		description = "Moves the hitpoints icon up or down its bar",
+		description = "Moves the hitpoints icon, and its value, up or down its bar",
 		section = barIconsSection,
 		position = 4
 	)
@@ -1592,7 +1473,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "prayerBarIconX",
 		name = "Prayer nudge X",
-		description = "Moves the prayer icon sideways along or off its bar",
+		description = "Moves the prayer icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
 		position = 7
 	)
@@ -1605,7 +1486,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "prayerBarIconY",
 		name = "Prayer nudge Y",
-		description = "Moves the prayer icon up or down its bar",
+		description = "Moves the prayer icon, and its value, up or down its bar",
 		section = barIconsSection,
 		position = 8
 	)
@@ -1644,7 +1525,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "runBarIconX",
 		name = "Run energy nudge X",
-		description = "Moves the run energy icon sideways along or off its bar",
+		description = "Moves the run energy icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
 		position = 11
 	)
@@ -1657,7 +1538,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "runBarIconY",
 		name = "Run energy nudge Y",
-		description = "Moves the run energy icon up or down its bar",
+		description = "Moves the run energy icon, and its value, up or down its bar",
 		section = barIconsSection,
 		position = 12
 	)
@@ -1695,7 +1576,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "specialBarIconX",
 		name = "Special attack nudge X",
-		description = "Moves the special attack icon sideways along or off its bar",
+		description = "Moves the special attack icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
 		position = 15
 	)
@@ -1708,7 +1589,7 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "specialBarIconY",
 		name = "Special attack nudge Y",
-		description = "Moves the special attack icon up or down its bar",
+		description = "Moves the special attack icon, and its value, up or down its bar",
 		section = barIconsSection,
 		position = 16
 	)
