@@ -291,7 +291,7 @@ public class VitalsHudOverlay extends Overlay
 			queueBarIcon(type, bounds, side);
 		}
 
-		drawExtras(graphics, frame);
+		drawExtras(graphics);
 
 		graphics.setComposite(previousComposite);
 		graphics.setRenderingHints(previousHints);
@@ -981,30 +981,11 @@ public class VitalsHudOverlay extends Overlay
 	 * <p>They also carry their own opacity instead of the brackets', so a faded
 	 * resting HUD does not drag the icons down with it.
 	 */
-	private void drawExtras(Graphics2D graphics, Rectangle2D frame)
+	private void drawExtras(Graphics2D graphics)
 	{
-		boolean below = config.extrasPosition() == ExtrasPosition.BELOW;
-		int centerX = (int) frame.getCenterX();
-		int y = (int) (below ? frame.getMaxY() + EXTRA_GAP : frame.getMinY() - EXTRA_GAP);
-
 		Composite previous = graphics.getComposite();
 		graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
 			Math.min(1f, config.extrasOpacity() / 100f)));
-
-		int size = config.textSize();
-		if (config.showValueRow() && size > 0 && config.readout() != ValueReadout.NONE)
-		{
-			if (drawReadout(graphics, centerX, below ? y + size : y, size))
-			{
-				y += below ? size + EXTRA_GAP : -(size + EXTRA_GAP);
-			}
-		}
-
-		if (config.showPrayers() && config.prayerLayout() == PrayerLayout.READOUTS)
-		{
-			int chip = sized(config.prayerChipSize(), config.prayerScaleWithCharacter());
-			drawPrayers(graphics, centerX, below ? y : y - chip, chip, false);
-		}
 
 		drawBarIcons(graphics);
 		drawBarValues(graphics);
@@ -1030,8 +1011,7 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private void drawAttachedPrayers(Graphics2D graphics)
 	{
-		if (!config.showPrayers() || config.prayerLayout() != PrayerLayout.ATTACHED
-			|| prayerBounds == null)
+		if (!config.showPrayers() || prayerBounds == null)
 		{
 			return;
 		}
@@ -1239,72 +1219,6 @@ public class VitalsHudOverlay extends Overlay
 		}
 
 		return new int[]{x, y};
-	}
-
-	/**
-	 * One line carrying every bracket's value, in the order they are laid out.
-	 *
-	 * <p>Drawn a value at a time rather than as one string so each can take its
-	 * own bracket's colour, which is what makes a row of four numbers readable at
-	 * a glance.
-	 *
-	 * @return whether anything was written
-	 */
-	private boolean drawReadout(Graphics2D graphics, int centerX, int y, int size)
-	{
-		List<String> values = new ArrayList<>(segments.size());
-		List<Color> colors = new ArrayList<>(segments.size());
-
-		for (VitalType type : segments)
-		{
-			VitalsHudPlugin.Reading reading = plugin.reading(type);
-			if (reading == null || !showsRowValue(type))
-			{
-				continue;
-			}
-
-			String value = config.readout().format(reading.current, reading.max);
-			if (value == null)
-			{
-				continue;
-			}
-
-			values.add(value);
-			colors.add(config.matchTextColors() ? configuredColor(type) : Color.WHITE);
-		}
-
-		if (values.isEmpty())
-		{
-			return false;
-		}
-
-		Font previousFont = graphics.getFont();
-		Object previousHint = graphics.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
-		applyFont(graphics, size);
-
-		FontMetrics metrics = graphics.getFontMetrics();
-		int spacing = metrics.stringWidth("  ");
-
-		int total = -spacing;
-		for (String value : values)
-		{
-			total += metrics.stringWidth(value) + spacing;
-		}
-
-		int x = centerX - total / 2;
-
-		for (int i = 0; i < values.size(); i++)
-		{
-			String value = values.get(i);
-
-			drawText(graphics, value, x, y, colors.get(i));
-			x += metrics.stringWidth(value) + spacing;
-		}
-
-		graphics.setFont(previousFont);
-		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, previousHint);
-
-		return true;
 	}
 
 	/**
@@ -1770,21 +1684,6 @@ public class VitalsHudOverlay extends Overlay
 				return config.runBarValue();
 			default:
 				return config.specialBarValue();
-		}
-	}
-
-	private boolean showsRowValue(VitalType type)
-	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsRowValue();
-			case PRAYER:
-				return config.prayerRowValue();
-			case RUN:
-				return config.runRowValue();
-			default:
-				return config.specialRowValue();
 		}
 	}
 

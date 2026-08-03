@@ -76,14 +76,6 @@ public interface VitalsHudConfig extends Config
 	String bracketValuesSection = "bracketValuesSection";
 
 	@ConfigSection(
-		name = "Values in a row",
-		description = "Every value gathered into one line above or below your character",
-		position = 8,
-		closedByDefault = true
-	)
-	String rowValuesSection = "rowValuesSection";
-
-	@ConfigSection(
 		name = "Prayer icons",
 		description = "Icons for the prayers you have on",
 		position = 9,
@@ -959,107 +951,6 @@ public interface VitalsHudConfig extends Config
 		return 24;
 	}
 
-	// -------------------------------------------------------- Values in a row
-
-	@ConfigItem(
-		keyName = "showValueRow",
-		name = "Show values in a row",
-		description = "Gather every value into one line beside your character."
-			+ " Independent of the values on the brackets - have either, both or neither",
-		section = rowValuesSection,
-		position = 0
-	)
-	default boolean showValueRow()
-	{
-		return false;
-	}
-
-	@ConfigItem(
-		keyName = "hitpointsRowValue",
-		name = "Hitpoints",
-		description = "Include hitpoints in the row",
-		section = rowValuesSection,
-		position = 1
-	)
-	default boolean hitpointsRowValue()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "prayerRowValue",
-		name = "Prayer",
-		description = "Include prayer in the row",
-		section = rowValuesSection,
-		position = 2
-	)
-	default boolean prayerRowValue()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "runRowValue",
-		name = "Run energy",
-		description = "Include run energy in the row",
-		section = rowValuesSection,
-		position = 3
-	)
-	default boolean runRowValue()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "specialRowValue",
-		name = "Special attack",
-		description = "Include special attack in the row",
-		section = rowValuesSection,
-		position = 5
-	)
-	default boolean specialRowValue()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "readout",
-		name = "Style",
-		description = "What the row writes: the value on its own, against its maximum, as a"
-			+ " percentage, or the value and percentage together",
-		section = rowValuesSection,
-		position = 5
-	)
-	default ValueReadout readout()
-	{
-		return ValueReadout.CURRENT_MAX;
-	}
-
-	@Range(min = 6, max = 24)
-	@ConfigItem(
-		keyName = "textSize",
-		name = "Size",
-		description = "Size of the row's text, in pixels",
-		section = rowValuesSection,
-		position = 6
-	)
-	default int textSize()
-	{
-		return 11;
-	}
-
-	@ConfigItem(
-		keyName = "extrasPosition",
-		name = "Position",
-		description = "Whether the row sits below or above your character",
-		section = rowValuesSection,
-		position = 7
-	)
-	default ExtrasPosition extrasPosition()
-	{
-		return ExtrasPosition.BELOW;
-	}
-
 	// ------------------------------------------------------------ Prayer icons
 
 	@ConfigItem(
@@ -1114,19 +1005,6 @@ public interface VitalsHudConfig extends Config
 		return true;
 	}
 
-	@ConfigItem(
-		keyName = "prayerLayout",
-		name = "Layout",
-		description = "Attach the prayers to the prayer bracket - taking its side and running along"
-			+ " it - or leave them stacked with the value row",
-		section = prayersSection,
-		position = 4
-	)
-	default PrayerLayout prayerLayout()
-	{
-		return PrayerLayout.ATTACHED;
-	}
-
 	@Range(min = 0, max = 80)
 	@ConfigItem(
 		keyName = "prayerDistance",
@@ -1138,7 +1016,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int prayerDistance()
 	{
-		return 14;
+		return 21;
 	}
 
 	@Range(min = -150, max = 150)
@@ -1415,7 +1293,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int hitpointsBarIconSize()
 	{
-		return 22;
+		return 35;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1441,7 +1319,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int hitpointsBarIconY()
 	{
-		return 27;
+		return 57;
 	}
 
 	@ConfigItem(
@@ -1466,7 +1344,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int prayerBarIconSize()
 	{
-		return 23;
+		return 40;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1492,7 +1370,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int prayerBarIconY()
 	{
-		return 26;
+		return -57;
 	}
 
 	@ConfigItem(
@@ -1518,7 +1396,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int runBarIconSize()
 	{
-		return 23;
+		return 35;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1531,7 +1409,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int runBarIconX()
 	{
-		return 33;
+		return 35;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1569,7 +1447,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int specialBarIconSize()
 	{
-		return 20;
+		return 30;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1582,7 +1460,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int specialBarIconX()
 	{
-		return 34;
+		return -36;
 	}
 
 	@Range(min = -200, max = 200)

@@ -101,7 +101,9 @@ public class VitalsHudPlugin extends Plugin
 		"boostedColor", "drainedColor", "levelColor",
 		"barValueDistance", "hitpointsValueX", "hitpointsValueY",
 		"prayerValueX", "prayerValueY", "runValueX", "runValueY",
-		"specialValueX", "specialValueY"
+		"specialValueX", "specialValueY",
+		"showValueRow", "hitpointsRowValue", "prayerRowValue", "runRowValue", "specialRowValue",
+		"readout", "textSize", "extrasPosition", "prayerLayout"
 	};
 
 	@Inject
