@@ -1,7 +1,6 @@
 package com.vitalshud;
 
 import java.awt.Color;
-import java.util.EnumMap;
 import java.util.Map;
 import net.runelite.api.gameval.SpriteID;
 
@@ -41,13 +40,11 @@ final class VitalSettings
 	}
 
 	/**
-	 * Reads the lot for every vital. Called once a frame, which is cheap enough
-	 * against the drawing that follows it.
+	 * Reads the lot for every vital into the given map, which is refilled rather
+	 * than replaced so a frame costs no allocation.
 	 */
-	static Map<VitalType, VitalSettings> read(VitalsHudConfig config)
+	static void read(VitalsHudConfig config, Map<VitalType, VitalSettings> settings)
 	{
-		Map<VitalType, VitalSettings> settings = new EnumMap<>(VitalType.class);
-
 		settings.put(VitalType.HITPOINTS, new VitalSettings(
 			config.hitpointsSide().bracketSide(), config.hitpointsColor(), config.hitpointsThreshold(),
 			config.hitpointsBarValue(),
@@ -71,15 +68,14 @@ final class VitalSettings
 			config.specialBarValue(),
 			config.specialBarIcon(), config.specialBarIconSize(),
 			config.specialBarIconX(), config.specialBarIconY()));
-
-		return settings;
 	}
 
 	/**
 	 * The icon a vital's bar carries, by name.
 	 *
-	 * <p>Run energy has more states than the API names, so the overlay reads its
-	 * live icon off the orb and falls back to the stamina pair here.
+	 * <p>Run energy is read live off its orb by the overlay, which tracks whatever
+	 * the game shows without enumerating the cases. These stand in for the frames
+	 * where the orb is not on screen to ask.
 	 */
 	static int sprite(VitalType type, boolean staminaActive)
 	{

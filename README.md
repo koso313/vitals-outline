@@ -47,6 +47,10 @@ was never taken from it.
 Both figures are cached. Projections fail when a point leaves the viewport at close
 zoom, and the last good reading standing in is better than a frame that resizes.
 
+This lives in `CharacterMeasure`, apart from the drawing, because it is the one part
+of the plugin whose arithmetic can be checked without a client attached — and it is
+the part that has been got wrong most often.
+
 ## Icons and values
 
 Sprites are centred on their **artwork** rather than on their image. Game sprites
@@ -109,7 +113,18 @@ only when it recovers, so a stat hovering on the line does not chatter.
   hand rather than from a fixed percentage, falling back to the fixed figure for a
   weapon that is not in the table.
 - The run energy icon is read live off the run orb, so it shows whatever the game is
-  showing — walking or running, and the stamina symbol while a stamina is up.
+  showing — walking or running, and the stamina symbol while a stamina is up. Every
+  one of those states is also named in the API; reading the orb simply tracks it
+  without this having to enumerate them, and the named set stands in when the orb is
+  off screen.
+- **Use the game's lit prayer icon** swaps the prayer icon for the game's own
+  activated version while a prayer is on, which reads as part of the interface in a
+  way a drawn effect cannot. The two sprites are padded differently, so the icon
+  shifts a little as it swaps while the number stays put — the number is anchored,
+  and the icon hangs off it.
+- Poison and venom tint the heart as well as the hitpoints bracket, so the two never
+  disagree about your state. The tint sits under the damage flash: a poisoned heart
+  still flashes white when you are hit.
 - **Light up when active** marks an icon while its vital is doing something, in one
   of two ways. Hitpoints washes towards white as a hit lands and fades out over the
   same moment the bracket's damage flash uses — a hit is an event, and a flash reads

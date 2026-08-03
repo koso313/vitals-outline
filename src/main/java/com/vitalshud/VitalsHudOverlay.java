@@ -8,7 +8,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
-import java.awt.Polygon;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Point2D;
@@ -22,11 +21,8 @@ import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.Perspective;
 import net.runelite.api.Player;
-import net.runelite.api.Point;
 import net.runelite.api.Prayer;
-import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -61,50 +57,10 @@ public class VitalsHudOverlay extends Overlay
 	private static final double PULSE_PERIOD = 900d;
 
 	/**
-	 * World height a character is measured as. A fixed value rather than the
-	 * model's logical height, so a halberd, a tall hat or an animation cannot
-	 * change how big the brackets come out.
-	 */
-	private static final int PLAYER_HEIGHT = 200;
-
-	/**
-	 * Side of one tile in world units, which is the ruler the player's own tile
-	 * polygon provides.
-	 */
-	private static final double TILE_SIZE = 128d;
-
-	/**
-	 * Half-length of the rulers laid on the ground when the tile itself cannot be
-	 * measured.
-	 */
-	private static final int RULER = 64;
-
-	/**
-	 * Directions the ruler is laid in, as local offsets. A ruler pointing across
-	 * the camera keeps its full length on screen while one pointing away from it
-	 * is squashed by the camera's pitch, so the longest of several directions is
-	 * the one that measures true.
-	 */
-	private static final int[][] RULER_DIRECTIONS = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
-
-	/**
-	 * Frame width as a share of the character's height, before the width setting
-	 * is applied.
-	 */
-	private static final double ASPECT = 0.45d;
-
-	/**
 	 * On-screen character height that the thickness, glow and text sizes are
 	 * expressed against.
 	 */
 	private static final double REFERENCE_HEIGHT = 130d;
-
-	/**
-	 * Bounds on the measured camera squash, guarding against a reading taken from
-	 * a projection that came back nonsense.
-	 */
-	private static final double MIN_SQUASH = 0.15d;
-	private static final double MAX_SQUASH = 1.2d;
 
 	/**
 	 * Cap on a bracket's return, as a share of the frame's other side. Without it
@@ -127,10 +83,21 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private static final int BORDER_REACH = 1;
 
+	/**
+	 * The fill range of a bracket that clears no corners: all of it.
+	 */
+	private static final float[] WHOLE_BRACKET = {0f, 1f};
+
 	private final Client client;
 	private final VitalsHudPlugin plugin;
 	private final VitalsHudConfig config;
 	private final SpriteManager spriteManager;
+
+	/**
+	 * Works out how big the character is on screen, which is what the brackets
+	 * hang on.
+	 */
+	private final CharacterMeasure measure;
 
 	/**
 	 * Rebuilt in place each frame rather than allocated, since the render runs
@@ -157,18 +124,6 @@ public class VitalsHudOverlay extends Overlay
 	private Rectangle2D hitpointsBounds;
 
 	/**
-	 * Last usable reading of how big a world unit is on screen, kept so a frame
-	 * where nothing can be projected does not resize the brackets.
-	 */
-	private double lastPixelsPerUnit;
-
-	/**
-	 * Last usable reading of how far the camera's tilt squashes a standing
-	 * character, kept for the frames where it cannot be measured.
-	 */
-	private double lastSquash = 1d;
-
-	/**
 	 * How big the character is on screen this frame, for the icon rows that
 	 * choose to follow it.
 	 */
@@ -180,10 +135,10 @@ public class VitalsHudOverlay extends Overlay
 	private final Map<Integer, Point2D.Double> artCentres = new HashMap<>();
 
 	/**
-	 * White copies of the bar sprites, built on first use and kept, for lighting
-	 * an icon up without rebuilding an image every frame.
+	 * Single-colour copies of the bar sprites, built on first use and kept, for
+	 * lighting or tinting an icon without rebuilding an image every frame.
 	 */
-	private final Map<Integer, BufferedImage> whiteMasks = new HashMap<>();
+	private final Map<Long, BufferedImage> tintMasks = new HashMap<>();
 
 	/**
 	 * Bordered copies of the bar sprites, keyed by sprite and border colour so a
@@ -195,7 +150,15 @@ public class VitalsHudOverlay extends Overlay
 	 * What the config says about each vital, read once at the top of the frame so
 	 * the drawing below is not asking the same questions over and over.
 	 */
-	private Map<VitalType, VitalSettings> settings;
+	private final Map<VitalType, VitalSettings> settings = new EnumMap<>(VitalType.class);
+
+	/**
+	 * Working maps rebuilt in place each frame rather than allocated, since the
+	 * render runs every frame and each holds one entry per side.
+	 */
+	private final Map<BracketSide, Integer> sharing = new EnumMap<>(BracketSide.class);
+	private final Map<BracketSide, Double> feet = new EnumMap<>(BracketSide.class);
+	private final Map<BracketSide, Integer> placed = new EnumMap<>(BracketSide.class);
 
 	@Inject
 	private VitalsHudOverlay(Client client, VitalsHudPlugin plugin, VitalsHudConfig config,
@@ -205,6 +168,7 @@ public class VitalsHudOverlay extends Overlay
 		this.plugin = plugin;
 		this.config = config;
 		this.spriteManager = spriteManager;
+		this.measure = new CharacterMeasure(client);
 
 		setPosition(OverlayPosition.DYNAMIC);
 
@@ -222,7 +186,7 @@ public class VitalsHudOverlay extends Overlay
 			return null;
 		}
 
-		settings = VitalSettings.read(config);
+		VitalSettings.read(config, settings);
 
 		refreshSegments();
 		if (segments.isEmpty())
@@ -244,7 +208,7 @@ public class VitalsHudOverlay extends Overlay
 			return null;
 		}
 
-		Rectangle2D model = modelBounds(local);
+		Rectangle2D model = measure.bounds(local);
 		if (model == null || model.getHeight() <= 0d)
 		{
 			return null;
@@ -270,9 +234,10 @@ public class VitalsHudOverlay extends Overlay
 		int glow = config.glow();
 		boolean anyLow = config.alertMode() == AlertMode.HUD && anyLow();
 
-		Map<BracketSide, Integer> placed = new EnumMap<>(BracketSide.class);
-		Map<BracketSide, Integer> sharing = sideCounts();
-		Map<BracketSide, Double> feet = footLengths(frame);
+		placed.clear();
+		refreshSideCounts();
+		refreshFootLengths(frame);
+
 		double clearance = thickness * 2.5d;
 
 		barLabels.clear();
@@ -522,51 +487,6 @@ public class VitalsHudOverlay extends Overlay
 
 	// -------------------------------------------------------------- Measuring
 
-	/**
-	 * The box the character's body occupies on screen.
-	 *
-	 * <p>Built from two things read off the client - how many pixels a world unit
-	 * covers, and how far the camera's tilt squashes a standing figure - rather
-	 * than from the model's outline. The outline is the obvious source and the
-	 * wrong one: it is the silhouette of everything the character carries, so a
-	 * scythe is as much a part of it as an arm, and no box loose enough to keep a
-	 * cape is tight enough to throw the scythe out.
-	 *
-	 * <p>Measuring instead of tracing makes equipment structurally incapable of
-	 * changing the result, while still following zoom, distance and camera angle,
-	 * because both measurements come from the client every frame.
-	 */
-	private Rectangle2D modelBounds(Player local)
-	{
-		LocalPoint location = local.getLocalLocation();
-		if (location == null)
-		{
-			return null;
-		}
-
-		int plane = client.getTopLevelWorldView().getPlane();
-		Point feet = Perspective.localToCanvas(client, location, plane, 0);
-		if (feet == null)
-		{
-			return null;
-		}
-
-		double pixelsPerUnit = measureScale(local, location, plane);
-		if (pixelsPerUnit <= 0d)
-		{
-			return null;
-		}
-
-		double height = PLAYER_HEIGHT * pixelsPerUnit
-			* squashFactor(location, plane, feet, pixelsPerUnit);
-		double width = PLAYER_HEIGHT * ASPECT * pixelsPerUnit;
-
-		return new Rectangle2D.Double(
-			feet.getX() - width / 2d,
-			feet.getY() - height,
-			width,
-			height);
-	}
 
 	/**
 	 * Notes a vital's value against the middle of its own bracket, to be written
@@ -629,7 +549,7 @@ public class VitalsHudOverlay extends Overlay
 		// The anchor is where the artwork centres, which is also where the value
 		// centres, so the two line up whatever padding the sprite carries.
 		barIcons.add(new BarIcon(barSprite(type), anchor.x, anchor.y, size,
-			iconBrightness(type), iconBorder(type)));
+			iconBrightness(type), iconBorder(type), iconTint(type), iconTintStrength(type)));
 	}
 
 	private static double edgeX(Rectangle2D bounds, BracketSide side)
@@ -670,16 +590,37 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private void brighten(Graphics2D graphics, BarIcon icon, BufferedImage image)
 	{
+		// The tint goes on first, so a poisoned heart still flashes white over its
+		// green rather than the other way about.
+		if (icon.tint != null)
+		{
+			overlay(graphics, icon, image, tintMask(icon.sprite, image, icon.tint), icon.tintStrength);
+		}
+
 		if (icon.brightness <= 0f)
 		{
 			return;
 		}
 
-		BufferedImage mask = icon.border == null
-			? whiteMask(icon.sprite, image)
-			: borderMask(icon.sprite, image, icon.border);
+		// A border carries its own alpha in its colour, so the strength setting is
+		// left to the wash it was written for. Held at full, a border faded to the
+		// same degree as a flash would barely read as one.
+		if (icon.border != null)
+		{
+			overlay(graphics, icon, image, borderMask(icon.sprite, image, icon.border), 1f);
+			return;
+		}
 
-		if (mask == null)
+		overlay(graphics, icon, image, tintMask(icon.sprite, image, Color.WHITE), icon.brightness);
+	}
+
+	/**
+	 * Lays a prepared copy of a sprite over the original at the given strength.
+	 */
+	private void overlay(Graphics2D graphics, BarIcon icon, BufferedImage image,
+		BufferedImage mask, float strength)
+	{
+		if (mask == null || strength <= 0f)
 		{
 			return;
 		}
@@ -687,14 +628,9 @@ public class VitalsHudOverlay extends Overlay
 		Composite previous = graphics.getComposite();
 
 		// Folded into whatever opacity the readouts are already drawn at, rather
-		// than replacing it, so a lit icon does not punch through a faded HUD.
+		// than replacing it, so a marked icon does not punch through a faded HUD.
 		float carried = previous instanceof AlphaComposite
 			? ((AlphaComposite) previous).getAlpha() : 1f;
-
-		// A border carries its own alpha in its colour, so the strength setting is
-		// left to the wash it was written for. Held at full, a border faded to the
-		// same degree as a flash would barely read as one.
-		float strength = icon.border == null ? icon.brightness : 1f;
 
 		graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
 			Math.min(1f, carried * strength)));
@@ -705,12 +641,14 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
-	 * A white copy of a sprite carrying its original transparency, measured once
-	 * per sprite and kept.
+	 * A single-colour copy of a sprite carrying its original transparency, built
+	 * once per sprite and colour and kept.
 	 */
-	private BufferedImage whiteMask(int spriteId, BufferedImage icon)
+	private BufferedImage tintMask(int spriteId, BufferedImage icon, Color color)
 	{
-		BufferedImage cached = whiteMasks.get(spriteId);
+		long key = maskKey(spriteId, color);
+
+		BufferedImage cached = tintMasks.get(key);
 		if (cached != null)
 		{
 			return cached;
@@ -725,18 +663,27 @@ public class VitalsHudOverlay extends Overlay
 		}
 
 		BufferedImage mask = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+		int rgb = color.getRGB() & 0x00ffffff;
 
 		for (int y = 0; y < height; y++)
 		{
 			for (int x = 0; x < width; x++)
 			{
-				mask.setRGB(x, y, (icon.getRGB(x, y) & 0xff000000) | 0x00ffffff);
+				mask.setRGB(x, y, (icon.getRGB(x, y) & 0xff000000) | rgb);
 			}
 		}
 
-		whiteMasks.put(spriteId, mask);
+		tintMasks.put(key, mask);
 
 		return mask;
+	}
+
+	/**
+	 * Cache key for a prepared copy of a sprite in a given colour.
+	 */
+	private static long maskKey(int spriteId, Color color)
+	{
+		return ((long) spriteId << 32) | (color.getRGB() & 0xffffffffL);
 	}
 
 	/**
@@ -751,7 +698,7 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private BufferedImage borderMask(int spriteId, BufferedImage icon, Color color)
 	{
-		long key = ((long) spriteId << 32) | (color.getRGB() & 0xffffffffL);
+		long key = maskKey(spriteId, color);
 
 		BufferedImage cached = borderMasks.get(key);
 		if (cached != null)
@@ -861,6 +808,39 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
+	 * The standing colour a vital's icon carries, or null for none. Only the
+	 * heart has one: it goes the same green the bracket does while you are
+	 * poisoned, so the two do not disagree about your state.
+	 */
+	private Color iconTint(VitalType type)
+	{
+		if (type != VitalType.HITPOINTS || !config.poisonTint())
+		{
+			return null;
+		}
+
+		switch (plugin.getPoisonState())
+		{
+			case 2:
+				return config.venomColor();
+			case 1:
+				return config.poisonColor();
+			default:
+				return null;
+		}
+	}
+
+	private float iconTintStrength(VitalType type)
+	{
+		if (iconTint(type) == null)
+		{
+			return 0f;
+		}
+
+		return plugin.getPoisonState() == 2 ? VENOM_BLEND : POISON_BLEND;
+	}
+
+	/**
 	 * A skill icon waiting to be drawn, centred on its anchor.
 	 */
 	private static final class BarIcon
@@ -877,7 +857,16 @@ public class VitalsHudOverlay extends Overlay
 		 */
 		final Color border;
 
-		BarIcon(int sprite, int x, int y, int size, float brightness, Color border)
+		/**
+		 * A standing colour laid over the artwork, or null for none. Separate from
+		 * the border and the wash because it says something else: poison is a state
+		 * the vital is in rather than something it is doing.
+		 */
+		final Color tint;
+		final float tintStrength;
+
+		BarIcon(int sprite, int x, int y, int size, float brightness, Color border,
+			Color tint, float tintStrength)
 		{
 			this.sprite = sprite;
 			this.x = x;
@@ -885,6 +874,8 @@ public class VitalsHudOverlay extends Overlay
 			this.size = size;
 			this.brightness = brightness;
 			this.border = border;
+			this.tint = tint;
+			this.tintStrength = tintStrength;
 		}
 	}
 
@@ -921,31 +912,25 @@ public class VitalsHudOverlay extends Overlay
 	/**
 	 * How many brackets each side is carrying.
 	 */
-	private Map<BracketSide, Integer> sideCounts()
+	private void refreshSideCounts()
 	{
-		Map<BracketSide, Integer> counts = new EnumMap<>(BracketSide.class);
-
 		for (BracketSide side : BracketSide.values())
 		{
-			counts.put(side, 0);
+			sharing.put(side, 0);
 		}
 
 		for (VitalType type : segments)
 		{
-			counts.merge(side(type), 1, Integer::sum);
+			sharing.merge(side(type), 1, Integer::sum);
 		}
-
-		return counts;
 	}
 
 	/**
 	 * The return length each side would use, worked out once so that a bracket can
 	 * see how far its neighbours reach into the corners.
 	 */
-	private Map<BracketSide, Double> footLengths(Rectangle2D frame)
+	private void refreshFootLengths(Rectangle2D frame)
 	{
-		Map<BracketSide, Double> feet = new EnumMap<>(BracketSide.class);
-
 		for (BracketSide side : BracketSide.values())
 		{
 			double along = side.isUpright() ? frame.getHeight() : frame.getWidth();
@@ -955,8 +940,6 @@ public class VitalsHudOverlay extends Overlay
 			// enough to meet, which a tall narrow frame would otherwise do.
 			feet.put(side, Math.min(along * (config.footLength() / 100d), across * MAX_FOOT));
 		}
-
-		return feet;
 	}
 
 	/**
@@ -976,9 +959,9 @@ public class VitalsHudOverlay extends Overlay
 		Map<BracketSide, Double> feet, double clearance)
 	{
 		double total = OutlineRenderer.length(bracket);
-		if (!side.isUpright() || total <= 0d)
+		if (!side.isUpright())
 		{
-			return new float[]{0f, 1f};
+			return WHOLE_BRACKET.clone();
 		}
 
 		// A bracket runs from the start of one return to the end of the other, so
@@ -988,6 +971,28 @@ public class VitalsHudOverlay extends Overlay
 			? foot + feet.get(BracketSide.BOTTOM) + clearance : 0d;
 		double hi = occupies(BracketSide.TOP)
 			? foot + feet.get(BracketSide.TOP) + clearance : 0d;
+
+		return fillRange(total, lo, hi);
+	}
+
+	/**
+	 * The stretch left to the fill once the corners are cleared, as fractions of
+	 * the bracket's length.
+	 *
+	 * <p>Clamped at both ends: a bracket keeps at least the middle tenth of
+	 * itself however far its neighbours reach, since a fill with nowhere to go
+	 * reads as a bracket that is simply broken.
+	 *
+	 * @param total the bracket's length, 0 or less if it has none
+	 * @param lo    how far the fill is held off the start
+	 * @param hi    how far the fill is held off the end
+	 */
+	static float[] fillRange(double total, double lo, double hi)
+	{
+		if (total <= 0d)
+		{
+			return WHOLE_BRACKET.clone();
+		}
 
 		float start = (float) Math.max(0d, Math.min(0.45d, lo / total));
 		float end = (float) Math.max(0.55d, Math.min(1d, 1d - hi / total));
@@ -1017,7 +1022,7 @@ public class VitalsHudOverlay extends Overlay
 	 *
 	 * @param stacked how many brackets already share this side
 	 */
-	private static Rectangle2D bracketFrame(Rectangle2D frame, BracketSide side, double clearance,
+	static Rectangle2D bracketFrame(Rectangle2D frame, BracketSide side, double clearance,
 		int stacked)
 	{
 		if (stacked == 0)
@@ -1069,125 +1074,6 @@ public class VitalsHudOverlay extends Overlay
 			height);
 	}
 
-	/**
-	 * How far the camera's tilt squashes a standing character, as a share of their
-	 * full height. One looking level at them, less as the camera swings overhead.
-	 *
-	 * <p>Read off the client by projecting a point level with their head, rather
-	 * than worked out from the camera angle. That projection fails when zoomed
-	 * right in and the point leaves the viewport, but the reading barely moves
-	 * between frames, so the last good one stands in.
-	 */
-	private double squashFactor(LocalPoint location, int plane, Point feet, double pixelsPerUnit)
-	{
-		Point head = Perspective.localToCanvas(client, location, plane, PLAYER_HEIGHT);
-
-		if (head != null && pixelsPerUnit > 0d)
-		{
-			double measured = (feet.getY() - head.getY()) / (PLAYER_HEIGHT * pixelsPerUnit);
-
-			if (measured > MIN_SQUASH && measured < MAX_SQUASH)
-			{
-				lastSquash = measured;
-			}
-		}
-
-		return lastSquash;
-	}
-
-	/**
-	 * How many pixels one world unit covers at the character's position.
-	 *
-	 * @return pixels per world unit, or 0 if nothing could be measured
-	 */
-	private double measureScale(Player local, LocalPoint location, int plane)
-	{
-		// The player's own tile is a ready-made ruler of known size, and the client
-		// hands it over already projected.
-		double best = measureTile(local.getCanvasTilePoly());
-
-		if (best <= 0d)
-		{
-			best = measureGround(location, plane);
-		}
-
-		// Zoomed right in the tile runs off screen and cannot be projected. Its
-		// size barely moves between frames, so the last good reading stands in
-		// rather than letting the frame collapse.
-		if (best > 0d)
-		{
-			lastPixelsPerUnit = best;
-			return best;
-		}
-
-		return lastPixelsPerUnit;
-	}
-
-	/**
-	 * Pixels per world unit taken from a tile polygon: the longest of its sides
-	 * and diagonals, each against the distance it covers on the ground.
-	 */
-	private static double measureTile(Polygon tile)
-	{
-		if (tile == null || tile.npoints < 4)
-		{
-			return 0d;
-		}
-
-		double best = 0d;
-
-		for (int i = 0; i < 4; i++)
-		{
-			best = Math.max(best, span(tile, i, (i + 1) % 4) / TILE_SIZE);
-		}
-
-		double diagonal = TILE_SIZE * Math.sqrt(2d);
-		best = Math.max(best, span(tile, 0, 2) / diagonal);
-		best = Math.max(best, span(tile, 1, 3) / diagonal);
-
-		return best;
-	}
-
-	private static double span(Polygon tile, int from, int to)
-	{
-		return Math.hypot(tile.xpoints[to] - tile.xpoints[from], tile.ypoints[to] - tile.ypoints[from]);
-	}
-
-	/**
-	 * Fallback ruler laid on the ground either side of the character, for when the
-	 * tile polygon is unavailable.
-	 */
-	private double measureGround(LocalPoint location, int plane)
-	{
-		double best = 0d;
-
-		for (int[] direction : RULER_DIRECTIONS)
-		{
-			// Diagonals cover more ground than the axes, so their length is taken
-			// out again afterwards rather than reading as a bigger world.
-			double length = Math.sqrt(direction[0] * direction[0] + direction[1] * direction[1]);
-
-			int dx = (int) Math.round(direction[0] * RULER / length);
-			int dy = (int) Math.round(direction[1] * RULER / length);
-
-			Point from = Perspective.localToCanvas(client,
-				new LocalPoint(location.getX() - dx, location.getY() - dy,
-					client.getTopLevelWorldView()), plane, 0);
-			Point to = Perspective.localToCanvas(client,
-				new LocalPoint(location.getX() + dx, location.getY() + dy,
-					client.getTopLevelWorldView()), plane, 0);
-
-			if (from == null || to == null)
-			{
-				continue;
-			}
-
-			double pixels = Math.hypot(to.getX() - from.getX(), to.getY() - from.getY());
-			best = Math.max(best, pixels / (RULER * 2d));
-		}
-
-		return best;
-	}
 
 	/**
 	 * Quality settings for the whole overlay.
@@ -1618,12 +1504,14 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private Point2D.Double artCentre(int spriteId, BufferedImage icon)
 	{
-		Point2D.Double cached = artCentres.get(spriteId);
-		if (cached != null)
-		{
-			return cached;
-		}
+		return artCentres.computeIfAbsent(spriteId, id -> measureArtCentre(icon));
+	}
 
+	/**
+	 * Measures where a sprite's visible artwork sits within its image.
+	 */
+	static Point2D.Double measureArtCentre(BufferedImage icon)
+	{
 		int width = icon.getWidth();
 		int height = icon.getHeight();
 
@@ -1650,12 +1538,9 @@ public class VitalsHudOverlay extends Overlay
 
 		// A sprite that is entirely transparent, or has not finished loading, has
 		// no artwork to measure; its own middle will do.
-		Point2D.Double centre = maxX < 0
+		return maxX < 0
 			? new Point2D.Double(0.5d, 0.5d)
 			: new Point2D.Double((minX + maxX + 1) / 2d / width, (minY + maxY + 1) / 2d / height);
-
-		artCentres.put(spriteId, centre);
-		return centre;
 	}
 
 	private BufferedImage icon(Prayer prayer)
@@ -1809,16 +1694,25 @@ public class VitalsHudOverlay extends Overlay
 	/**
 	 * The icon a vital's bar carries.
 	 *
-	 * <p>Three of the four are named constants. Run energy is not, because it is
-	 * the one icon the game restyles on its own: it changes as run is toggled and
-	 * again while a stamina is up, and the API names only the two stamina states.
-	 * Rather than guess the rest from unnamed sprite numbers, the orb is asked
-	 * what it is currently showing, with the named pair standing in whenever the
-	 * orb is not on screen to ask.
+	 * <p>Run energy is read off its orb rather than named. Every state it has is
+	 * in fact named - walking, running, and running while a stamina is up - but
+	 * asking the orb tracks whatever the game decides to show without this having
+	 * to enumerate the cases, and the named set stands in whenever the orb is not
+	 * on screen to ask.
+	 *
+	 * <p>Prayer swaps to the game's own lit icon while a prayer is on, which reads
+	 * as part of the interface in a way a drawn effect cannot.
 	 */
 	private int barSprite(VitalType type)
 	{
 		int named = VitalSettings.sprite(type, client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0);
+
+		if (type == VitalType.PRAYER)
+		{
+			return config.prayerIconActivated() && plugin.isPrayerActive()
+				? SpriteID.OrbIcon.PRAYER_ICON_ACTIVATED : named;
+		}
+
 		if (type != VitalType.RUN)
 		{
 			return named;
