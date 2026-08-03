@@ -921,12 +921,25 @@ public interface VitalsHudConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "barValueScale",
+		name = "Scale with character",
+		description = "Grow and shrink the values with your character as you zoom, so a value stays"
+			+ " in proportion to its bar and to the icon it sits on",
+		section = bracketValuesSection,
+		position = 5
+	)
+	default boolean barValueScale()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "barValueStyle",
 		name = "Style",
 		description = "What to write against each bracket: the value on its own, against its"
 			+ " maximum, as a percentage, or the value and percentage together",
 		section = bracketValuesSection,
-		position = 5
+		position = 6
 	)
 	default ValueReadout barValueStyle()
 	{
@@ -939,7 +952,7 @@ public interface VitalsHudConfig extends Config
 		name = "Size",
 		description = "Size of the values written against the brackets, in pixels",
 		section = bracketValuesSection,
-		position = 6
+		position = 7
 	)
 	default int barValueSize()
 	{
@@ -950,14 +963,15 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "barValueDistance",
 		name = "Distance",
-		description = "How far each value sits outside its own bracket, in pixels."
-			+ " Which way that is follows the side the bracket is on",
+		description = "How far each value sits outside its own bar, in pixels."
+			+ " Zero centres it on the bar, which puts it over the bar's icon;"
+			+ " which way it moves follows the side the bar is on",
 		section = bracketValuesSection,
-		position = 7
+		position = 8
 	)
 	default int barValueDistance()
 	{
-		return 12;
+		return 0;
 	}
 
 	@Range(min = -150, max = 150)
@@ -966,7 +980,7 @@ public interface VitalsHudConfig extends Config
 		name = "Hitpoints nudge X",
 		description = "Moves the hitpoints value sideways from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 8
+		position = 9
 	)
 	default int hitpointsValueX()
 	{
@@ -979,7 +993,7 @@ public interface VitalsHudConfig extends Config
 		name = "Hitpoints nudge Y",
 		description = "Moves the hitpoints value up or down from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 9
+		position = 10
 	)
 	default int hitpointsValueY()
 	{
@@ -992,7 +1006,7 @@ public interface VitalsHudConfig extends Config
 		name = "Prayer nudge X",
 		description = "Moves the prayer value sideways from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 10
+		position = 11
 	)
 	default int prayerValueX()
 	{
@@ -1005,7 +1019,7 @@ public interface VitalsHudConfig extends Config
 		name = "Prayer nudge Y",
 		description = "Moves the prayer value up or down from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 11
+		position = 12
 	)
 	default int prayerValueY()
 	{
@@ -1018,7 +1032,7 @@ public interface VitalsHudConfig extends Config
 		name = "Run energy nudge X",
 		description = "Moves the run energy value sideways from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 12
+		position = 13
 	)
 	default int runValueX()
 	{
@@ -1031,7 +1045,7 @@ public interface VitalsHudConfig extends Config
 		name = "Run energy nudge Y",
 		description = "Moves the run energy value up or down from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 13
+		position = 14
 	)
 	default int runValueY()
 	{
@@ -1044,7 +1058,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack nudge X",
 		description = "Moves the special attack value sideways from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 14
+		position = 15
 	)
 	default int specialValueX()
 	{
@@ -1057,7 +1071,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack nudge Y",
 		description = "Moves the special attack value up or down from where it would otherwise sit",
 		section = bracketValuesSection,
-		position = 15
+		position = 16
 	)
 	default int specialValueY()
 	{
@@ -1120,7 +1134,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack",
 		description = "Include special attack in the row",
 		section = rowValuesSection,
-		position = 4
+		position = 5
 	)
 	default boolean specialRowValue()
 	{
@@ -1507,7 +1521,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean hitpointsBarIcon()
 	{
-		return false;
+		return true;
 	}
 
 	@Range(min = 6, max = 40)
@@ -1558,7 +1572,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean prayerBarIcon()
 	{
-		return false;
+		return true;
 	}
 
 	@Range(min = 6, max = 40)
@@ -1610,7 +1624,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean runBarIcon()
 	{
-		return false;
+		return true;
 	}
 
 	@Range(min = 6, max = 40)
@@ -1661,7 +1675,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean specialBarIcon()
 	{
-		return false;
+		return true;
 	}
 
 	@Range(min = 6, max = 40)

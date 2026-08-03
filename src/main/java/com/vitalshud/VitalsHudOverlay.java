@@ -571,14 +571,17 @@ public class VitalsHudOverlay extends Overlay
 				break;
 		}
 
-		// Pushed away from the character along whichever side the bracket took, so
-		// moving a vital to another side carries its value with it.
-		int distance = config.barValueDistance();
+		// Pushed away from the character along whichever side the bar took, so
+		// moving a vital to another side carries its value with it. The distance
+		// and the nudges scale alongside the text, so a value placed over an icon
+		// stays over it at every zoom rather than drifting off.
+		boolean scaled = config.barValueScale();
+		int distance = sized(config.barValueDistance(), scaled);
 
 		barLabels.add(new BarLabel(value,
 			config.matchTextColors() ? configuredColor(type) : Color.WHITE,
-			(int) Math.round(x) + outwardX(side, distance) + valueNudgeX(type),
-			(int) Math.round(y) + outwardY(side, distance) + valueNudgeY(type)));
+			(int) Math.round(x) + outwardX(side, distance) + sized(valueNudgeX(type), scaled),
+			(int) Math.round(y) + outwardY(side, distance) + sized(valueNudgeY(type), scaled)));
 	}
 
 	/**
@@ -592,15 +595,16 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		int size = sized(barIconSize(type), config.barIconsScale());
+		boolean scaled = config.barIconsScale();
+		int size = sized(barIconSize(type), scaled);
 
 		// The middle of the bar's long side, which the nudges then move from.
 		double x = side.isUpright() ? edgeX(bounds, side) : bounds.getCenterX();
 		double y = side.isUpright() ? bounds.getCenterY() : edgeY(bounds, side);
 
 		barIcons.add(new BarIcon(barSprite(type),
-			(int) Math.round(x) - size / 2 + barIconX(type),
-			(int) Math.round(y) - size / 2 + barIconY(type),
+			(int) Math.round(x) - size / 2 + sized(barIconX(type), scaled),
+			(int) Math.round(y) - size / 2 + sized(barIconY(type), scaled),
 			size));
 	}
 
@@ -1047,9 +1051,14 @@ public class VitalsHudOverlay extends Overlay
 
 	private void drawBarValues(Graphics2D graphics)
 	{
+		int size = sized(config.barValueSize(), config.barValueScale());
+
 		for (BarLabel label : barLabels)
 		{
-			drawCentered(graphics, label.text, label.x, label.y, label.color, config.barValueSize());
+			// Lowered by half its height so the text sits centred on its anchor
+			// rather than hanging above it, which is what puts a value dead centre
+			// of the icon when the distance is zero.
+			drawCentered(graphics, label.text, label.x, label.y + size / 2, label.color, size);
 		}
 	}
 
