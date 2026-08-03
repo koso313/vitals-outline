@@ -575,13 +575,13 @@ public class VitalsHudOverlay extends Overlay
 		// moving a vital to another side carries its value with it. The distance
 		// and the nudges scale alongside the text, so a value placed over an icon
 		// stays over it at every zoom rather than drifting off.
-		boolean scaled = config.barValueScale();
-		int distance = sized(config.barValueDistance(), scaled);
+		boolean scaleValues = config.barValueScale();
+		int distance = scaled(config.barValueDistance(), scaleValues);
 
 		barLabels.add(new BarLabel(value,
 			config.matchTextColors() ? configuredColor(type) : Color.WHITE,
-			(int) Math.round(x) + outwardX(side, distance) + sized(valueNudgeX(type), scaled),
-			(int) Math.round(y) + outwardY(side, distance) + sized(valueNudgeY(type), scaled)));
+			(int) Math.round(x) + outwardX(side, distance) + scaled(valueNudgeX(type), scaleValues),
+			(int) Math.round(y) + outwardY(side, distance) + scaled(valueNudgeY(type), scaleValues)));
 	}
 
 	/**
@@ -595,16 +595,16 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		boolean scaled = config.barIconsScale();
-		int size = sized(barIconSize(type), scaled);
+		boolean scaleIcons = config.barIconsScale();
+		int size = sized(barIconSize(type), scaleIcons);
 
 		// The middle of the bar's long side, which the nudges then move from.
 		double x = side.isUpright() ? edgeX(bounds, side) : bounds.getCenterX();
 		double y = side.isUpright() ? bounds.getCenterY() : edgeY(bounds, side);
 
 		barIcons.add(new BarIcon(barSprite(type),
-			(int) Math.round(x) - size / 2 + sized(barIconX(type), scaled),
-			(int) Math.round(y) - size / 2 + sized(barIconY(type), scaled),
+			(int) Math.round(x) - size / 2 + scaled(barIconX(type), scaleIcons),
+			(int) Math.round(y) - size / 2 + scaled(barIconY(type), scaleIcons),
 			size));
 	}
 
@@ -1208,6 +1208,18 @@ public class VitalsHudOverlay extends Overlay
 	private int sized(int size, boolean follow)
 	{
 		return follow ? Math.max(1, Math.round(size * renderScale)) : size;
+	}
+
+	/**
+	 * The same, for an offset rather than a size.
+	 *
+	 * <p>Kept apart from {@link #sized} because that one floors at one pixel, which
+	 * a size wants and an offset very much does not - it turned every negative
+	 * nudge into a nudge of one in the opposite direction.
+	 */
+	private int scaled(int offset, boolean follow)
+	{
+		return follow ? Math.round(offset * renderScale) : offset;
 	}
 
 	/**

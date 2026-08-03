@@ -157,7 +157,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color prayerColor()
 	{
-		return new Color(122, 182, 245);
+		return new Color(0, 255, 241);
 	}
 
 	@Range(min = 0, max = 100)
@@ -194,7 +194,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean runEnabled()
 	{
-		return false;
+		return true;
 	}
 
 	@Alpha
@@ -244,7 +244,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean specialEnabled()
 	{
-		return false;
+		return true;
 	}
 
 	@Alpha
@@ -364,7 +364,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int thickness()
 	{
-		return 3;
+		return 4;
 	}
 
 	@Range(min = 0, max = 6)
@@ -377,7 +377,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int glow()
 	{
-		return 2;
+		return 6;
 	}
 
 	@Range(min = 25, max = 300)
@@ -391,7 +391,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int frameWidth()
 	{
-		return 118;
+		return 150;
 	}
 
 	@Range(min = 25, max = 300)
@@ -405,7 +405,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int frameHeight()
 	{
-		return 106;
+		return 150;
 	}
 
 	@Range(min = 0, max = 50)
@@ -420,7 +420,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int footLength()
 	{
-		return 0;
+		return 10;
 	}
 
 	@Range(min = 0, max = 20)
@@ -433,7 +433,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int cornerRadius()
 	{
-		return 4;
+		return 20;
 	}
 
 	@ConfigItem(
@@ -540,7 +540,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int alertBrighten()
 	{
-		return 45;
+		return 75;
 	}
 
 	@ConfigItem(
@@ -673,7 +673,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int hideDelay()
 	{
-		return 6;
+		return 5;
 	}
 
 	@ConfigItem(
@@ -713,7 +713,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color healPreviewColor()
 	{
-		return new Color(255, 255, 255, 150);
+		return new Color(255, 255, 255);
 	}
 
 	@ConfigItem(
@@ -816,7 +816,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default TextFont textFont()
 	{
-		return TextFont.RUNESCAPE_SMALL;
+		return TextFont.SANS_SERIF;
 	}
 
 	@Range(min = 0, max = 4)
@@ -943,7 +943,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default ValueReadout barValueStyle()
 	{
-		return ValueReadout.CURRENT_MAX;
+		return ValueReadout.CURRENT;
 	}
 
 	@Range(min = 6, max = 24)
@@ -956,7 +956,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int barValueSize()
 	{
-		return 12;
+		return 24;
 	}
 
 	@Range(min = 0, max = 60)
@@ -1190,7 +1190,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean showPrayers()
 	{
-		return false;
+		return true;
 	}
 
 	@ConfigItem(
@@ -1217,7 +1217,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int prayerChipSize()
 	{
-		return 16;
+		return 32;
 	}
 
 	@ConfigItem(
@@ -1298,7 +1298,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean showBoosts()
 	{
-		return false;
+		return true;
 	}
 
 	@ConfigItem(
@@ -1324,7 +1324,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int boostIconSize()
 	{
-		return 22;
+		return 40;
 	}
 
 	@Range(min = 1, max = 5)
@@ -1337,7 +1337,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int boostWrap()
 	{
-		return 5;
+		return 3;
 	}
 
 	@Range(min = 6, max = 20)
@@ -1350,7 +1350,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int boostLabelSize()
 	{
-		return 12;
+		return 20;
 	}
 
 	@ConfigItem(
@@ -1363,7 +1363,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default boolean showSlayerCount()
 	{
-		return false;
+		return true;
 	}
 
 	@Alpha
@@ -1376,7 +1376,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color slayerCountColor()
 	{
-		return new Color(190, 110, 255);
+		return new Color(255, 0, 192);
 	}
 
 	@ConfigItem(
@@ -1441,7 +1441,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color rangedLevelColor()
 	{
-		return new Color(0, 255, 0);
+		return new Color(19, 255, 0);
 	}
 
 	@Alpha
@@ -1454,7 +1454,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color magicLevelColor()
 	{
-		return new Color(70, 145, 255);
+		return new Color(0, 192, 255);
 	}
 
 	@Range(min = 0, max = 80)
@@ -1468,7 +1468,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int boostDistance()
 	{
-		return 16;
+		return 25;
 	}
 
 	@Range(min = -150, max = 150)
@@ -1534,7 +1534,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int hitpointsBarIconSize()
 	{
-		return 16;
+		return 22;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1560,7 +1560,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int hitpointsBarIconY()
 	{
-		return 0;
+		return 27;
 	}
 
 	@ConfigItem(
@@ -1585,7 +1585,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int prayerBarIconSize()
 	{
-		return 16;
+		return 23;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1611,7 +1611,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int prayerBarIconY()
 	{
-		return 0;
+		return 26;
 	}
 
 	@ConfigItem(
@@ -1637,7 +1637,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int runBarIconSize()
 	{
-		return 16;
+		return 23;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1650,7 +1650,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int runBarIconX()
 	{
-		return 0;
+		return 33;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1688,7 +1688,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int specialBarIconSize()
 	{
-		return 16;
+		return 20;
 	}
 
 	@Range(min = -200, max = 200)
@@ -1701,7 +1701,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int specialBarIconX()
 	{
-		return 0;
+		return 34;
 	}
 
 	@Range(min = -200, max = 200)
