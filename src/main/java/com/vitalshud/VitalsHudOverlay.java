@@ -27,10 +27,8 @@ import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.LocalPoint;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.api.gameval.VarbitID;
-import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -1022,10 +1020,7 @@ public class VitalsHudOverlay extends Overlay
 
 		for (BarLabel label : barLabels)
 		{
-			// Lowered by half its height so the text sits centred on its anchor
-			// rather than hanging above it, which is what puts a value dead centre
-			// of the icon when the distance is zero.
-			drawCentered(graphics, label.text, label.x, label.y + size / 2, label.color, size);
+			drawCentredOn(graphics, label.text, label.x, label.y, label.color, size);
 		}
 	}
 
@@ -1117,8 +1112,7 @@ public class VitalsHudOverlay extends Overlay
 				drawIcon(graphics, icon, x, y, size);
 			}
 
-			drawCentered(graphics, entry.text, x + size / 2, y + size / 2 + labelSize / 2,
-				entry.color, labelSize);
+			drawCentredOn(graphics, entry.text, x + size / 2, y + size / 2, entry.color, labelSize);
 		}
 	}
 
@@ -1558,6 +1552,31 @@ public class VitalsHudOverlay extends Overlay
 		return visible;
 	}
 
+	/**
+	 * Writes text centred on a point, horizontally and vertically.
+	 *
+	 * <p>A string is placed by its baseline, which sits below the middle of the
+	 * letters, so putting the baseline on the point leaves the text low. The
+	 * offset has to come from the font's own ascent and descent - guessing it from
+	 * the font size is close but visibly off, which is what left a value sitting
+	 * low on its icon.
+	 */
+	private void drawCentredOn(Graphics2D graphics, String text, int centerX, int centerY,
+		Color color, int size)
+	{
+		Font previousFont = graphics.getFont();
+		Object previousHint = graphics.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+		applyFont(graphics, size);
+
+		FontMetrics metrics = graphics.getFontMetrics();
+
+		drawText(graphics, text, centerX - metrics.stringWidth(text) / 2,
+			centerY + (metrics.getAscent() - metrics.getDescent()) / 2, color);
+
+		graphics.setFont(previousFont);
+		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, previousHint);
+	}
+
 	private void drawCentered(Graphics2D graphics, String text, int centerX, int y, Color color, int size)
 	{
 		Font previousFont = graphics.getFont();
@@ -1662,33 +1681,21 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private int barSprite(VitalType type)
 	{
-		int component;
-		int fallback;
-
 		switch (type)
 		{
 			case HITPOINTS:
-				component = InterfaceID.Orbs.ORB_HEALTH_HEART_ICON;
-				fallback = SpriteID.OrbIcon.HITPOINTS;
-				break;
+				return SpriteID.OrbIcon.HITPOINTS;
 			case PRAYER:
-				component = InterfaceID.Orbs.PRAYER_ICON;
-				fallback = SpriteID.OrbIcon.PRAYER;
-				break;
+				return SpriteID.OrbIcon.PRAYER;
 			case RUN:
-				component = InterfaceID.Orbs.RUNENERGY_ICON;
-				fallback = client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0
+				// The orb swaps its own symbol while a stamina is up, so this
+				// follows suit rather than showing the ordinary boot throughout.
+				return client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0
 					? SpriteID.OrbIcon.RUN_ICON_SLOWED_DEPLETION
 					: SpriteID.OrbIcon.RUN;
-				break;
 			default:
-				component = InterfaceID.Orbs.SPECENERGY_ICON;
-				fallback = SpriteID.OrbIcon.SPECIAL;
-				break;
+				return SpriteID.OrbIcon.SPECIAL;
 		}
-
-		Widget widget = client.getWidget(component);
-		return widget == null || widget.getSpriteId() <= 0 ? fallback : widget.getSpriteId();
 	}
 
 	private boolean showsBarIcon(VitalType type)
