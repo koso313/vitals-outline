@@ -91,6 +91,14 @@ public interface VitalsHudConfig extends Config
 	)
 	String prayersSection = "prayersSection";
 
+	@ConfigSection(
+		name = "Buff icons",
+		description = "Icons for the potion effects you have running",
+		position = 10,
+		closedByDefault = true
+	)
+	String buffsSection = "buffsSection";
+
 	// ---------------------------------------------------------------- Segments
 
 	@Alpha
@@ -1238,6 +1246,74 @@ public interface VitalsHudConfig extends Config
 		position = 6
 	)
 	default int prayerNudgeY()
+	{
+		return 0;
+	}
+
+	// ------------------------------------------------------------- Buff icons
+
+	@ConfigItem(
+		keyName = "showBuffs",
+		name = "Show potion buffs",
+		description = "Icons for the potion effects you have running - overloads, divines, antifire,"
+			+ " stamina, goading and poison immunity - shown against the hitpoints bracket",
+		section = buffsSection,
+		position = 0
+	)
+	default boolean showBuffs()
+	{
+		return false;
+	}
+
+	@Range(min = 8, max = 32)
+	@ConfigItem(
+		keyName = "buffIconSize",
+		name = "Icon size",
+		description = "Size of each buff icon, in pixels",
+		section = buffsSection,
+		position = 1
+	)
+	default int buffIconSize()
+	{
+		return 18;
+	}
+
+	@Range(min = 0, max = 80)
+	@ConfigItem(
+		keyName = "buffDistance",
+		name = "Distance",
+		description = "How far the icons sit outside the hitpoints bracket, in pixels."
+			+ " Which way that is follows the side the bracket is on",
+		section = buffsSection,
+		position = 2
+	)
+	default int buffDistance()
+	{
+		return 14;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "buffNudgeX",
+		name = "Nudge X",
+		description = "Moves the icons sideways from where they would otherwise sit",
+		section = buffsSection,
+		position = 3
+	)
+	default int buffNudgeX()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "buffNudgeY",
+		name = "Nudge Y",
+		description = "Moves the icons up or down from where they would otherwise sit",
+		section = buffsSection,
+		position = 4
+	)
+	default int buffNudgeY()
 	{
 		return 0;
 	}

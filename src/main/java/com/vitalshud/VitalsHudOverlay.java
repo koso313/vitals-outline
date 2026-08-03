@@ -128,9 +128,10 @@ public class VitalsHudOverlay extends Overlay
 	private final List<BarLabel> barLabels = new ArrayList<>(VitalType.values().length);
 
 	/**
-	 * Where the prayer bracket sits this frame, for the column layout to hang off.
+	 * Where each bracket sits this frame, for the icon rows to hang off.
 	 */
 	private Rectangle2D prayerBounds;
+	private Rectangle2D hitpointsBounds;
 
 	/**
 	 * Last usable reading of how big a world unit is on screen, kept so a frame
@@ -220,6 +221,7 @@ public class VitalsHudOverlay extends Overlay
 
 		barLabels.clear();
 		prayerBounds = null;
+		hitpointsBounds = null;
 
 		for (VitalType type : segments)
 		{
@@ -246,6 +248,10 @@ public class VitalsHudOverlay extends Overlay
 			if (type == VitalType.PRAYER)
 			{
 				prayerBounds = bounds;
+			}
+			else if (type == VitalType.HITPOINTS)
+			{
+				hitpointsBounds = bounds;
 			}
 
 			if (config.showBarValues())
@@ -950,6 +956,7 @@ public class VitalsHudOverlay extends Overlay
 
 		drawBarValues(graphics);
 		drawAttachedPrayers(graphics);
+		drawAttachedBuffs(graphics);
 
 		graphics.setComposite(previous);
 	}
@@ -981,38 +988,97 @@ public class VitalsHudOverlay extends Overlay
 		}
 
 		BracketSide side = config.prayerSide();
+		int chip = config.prayerChipSize();
 
-		// Running along the bracket means stacking down an upright and across a
-		// flat one, so the prayers follow the bracket wherever it is put.
+		int[] origin = attachedOrigin(prayerBounds, side, chip, active.size(),
+			config.prayerDistance(), config.prayerNudgeX(), config.prayerNudgeY());
+
+		drawPrayers(graphics, origin[0], origin[1], chip, side.isUpright());
+	}
+
+	/**
+	 * The potion effects running, drawn against the hitpoints bracket in the same
+	 * way the prayers are drawn against theirs.
+	 */
+	private void drawAttachedBuffs(Graphics2D graphics)
+	{
+		if (!config.showBuffs() || hitpointsBounds == null)
+		{
+			return;
+		}
+
+		List<BufferedImage> icons = plugin.getActiveBuffs();
+		if (icons.isEmpty())
+		{
+			return;
+		}
+
+		BracketSide side = config.hitpointsSide();
+		int size = config.buffIconSize();
 		boolean vertical = side.isUpright();
 
-		int chip = config.prayerChipSize();
-		int gap = Math.max(3, chip / 4);
-		int span = active.size() * (chip + gap) - gap;
+		int[] origin = attachedOrigin(hitpointsBounds, side, size, icons.size(),
+			config.buffDistance(), config.buffNudgeX(), config.buffNudgeY());
 
-		double anchorX = side == BracketSide.LEFT ? prayerBounds.getMinX()
-			: side == BracketSide.RIGHT ? prayerBounds.getMaxX() : prayerBounds.getCenterX();
-		double anchorY = side == BracketSide.TOP ? prayerBounds.getMinY()
-			: side == BracketSide.BOTTOM ? prayerBounds.getMaxY() : prayerBounds.getCenterY();
+		int x = origin[0];
+		int y = origin[1];
+		int spacing = size + Math.max(3, size / 4);
 
-		int distance = config.prayerDistance();
+		for (BufferedImage icon : icons)
+		{
+			// A potion image is fetched asynchronously and arrives blank on the
+			// first frame or two, so an empty one is simply skipped.
+			if (icon != null)
+			{
+				drawIcon(graphics, icon, vertical ? x - size / 2 : x, y, size);
+			}
 
-		int x = (int) Math.round(anchorX) + outwardX(side, distance) + config.prayerNudgeX();
-		int y = (int) Math.round(anchorY) + outwardY(side, distance) + config.prayerNudgeY();
+			if (vertical)
+			{
+				y += spacing;
+			}
+			else
+			{
+				x += spacing;
+			}
+		}
+	}
 
-		// The stack is centred on the bracket along its own run, and pushed clear
-		// of it across the other axis.
-		if (vertical)
+	/**
+	 * Where a run of icons attached to a bracket starts.
+	 *
+	 * <p>Centred on the bracket along its own run and pushed clear of it across
+	 * the other axis, so a column beside an upright and a row above a flat one
+	 * both come out centred on the character.
+	 *
+	 * @return the starting x and y
+	 */
+	private static int[] attachedOrigin(Rectangle2D bounds, BracketSide side, int size, int count,
+		int distance, int nudgeX, int nudgeY)
+	{
+		int gap = Math.max(3, size / 4);
+		int span = count * (size + gap) - gap;
+
+		double anchorX = side == BracketSide.LEFT ? bounds.getMinX()
+			: side == BracketSide.RIGHT ? bounds.getMaxX() : bounds.getCenterX();
+		double anchorY = side == BracketSide.TOP ? bounds.getMinY()
+			: side == BracketSide.BOTTOM ? bounds.getMaxY() : bounds.getCenterY();
+
+		int x = (int) Math.round(anchorX) + outwardX(side, distance) + nudgeX;
+		int y = (int) Math.round(anchorY) + outwardY(side, distance) + nudgeY;
+
+		if (side.isUpright())
 		{
 			y -= span / 2;
-			x += side == BracketSide.LEFT ? -chip / 2 : chip / 2;
+			x += side == BracketSide.LEFT ? -size / 2 : size / 2;
 		}
 		else
 		{
-			y -= chip / 2;
+			x -= span / 2;
+			y -= size / 2;
 		}
 
-		drawPrayers(graphics, x, y, chip, vertical);
+		return new int[]{x, y};
 	}
 
 	/**

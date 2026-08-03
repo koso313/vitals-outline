@@ -1,6 +1,7 @@
 package com.vitalshud;
 
 import com.google.inject.Provides;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -133,6 +134,12 @@ public class VitalsHudPlugin extends Plugin
 	 */
 	private List<Prayer> activePrayers = Collections.emptyList();
 
+	/**
+	 * Icons for the potion effects currently running, in the order they should be
+	 * shown. Built once a tick alongside the prayers.
+	 */
+	private List<BufferedImage> activeBuffs = Collections.emptyList();
+
 	@Getter
 	private int poisonState;
 
@@ -198,6 +205,7 @@ public class VitalsHudPlugin extends Plugin
 		readings.clear();
 		lowVitals.clear();
 		activePrayers = Collections.emptyList();
+		activeBuffs = Collections.emptyList();
 		previewType = null;
 		previewAmount = 0;
 		holyWrench = false;
@@ -295,6 +303,7 @@ public class VitalsHudPlugin extends Plugin
 		updateCombat();
 		updatePoison();
 		updatePrayers();
+		updateBuffs();
 		updateAlerts();
 	}
 
@@ -422,6 +431,40 @@ public class VitalsHudPlugin extends Plugin
 		}
 
 		activePrayers = active == null ? Collections.emptyList() : active;
+	}
+
+	/**
+	 * Collects the potion effects that are running.
+	 *
+	 * <p>Each is a varbit the game counts down, so any non-zero value means the
+	 * effect is up - there is no need to know what the number means. Poison
+	 * immunity is the odd one out: it shows as a negative poison value rather
+	 * than a timer of its own.
+	 */
+	private void updateBuffs()
+	{
+		if (!config.showBuffs())
+		{
+			activeBuffs = Collections.emptyList();
+			return;
+		}
+
+		List<BufferedImage> icons = new ArrayList<>();
+
+		for (Buff buff : Buff.values())
+		{
+			if (client.getVarbitValue(buff.varbit()) > 0)
+			{
+				icons.add(itemManager.getImage(buff.icon()));
+			}
+		}
+
+		if (client.getVarpValue(VarPlayerID.POISON) < 0)
+		{
+			icons.add(itemManager.getImage(Buff.immunityIcon()));
+		}
+
+		activeBuffs = icons;
 	}
 
 	/**
@@ -594,6 +637,11 @@ public class VitalsHudPlugin extends Plugin
 	MeterState meterState(VitalType type)
 	{
 		return meters.get(type);
+	}
+
+	List<BufferedImage> getActiveBuffs()
+	{
+		return activeBuffs;
 	}
 
 	List<Prayer> getActivePrayers()
