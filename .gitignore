@@ -7,3 +7,6 @@ build
 nbactions.xml
 nb-configuration.xml
 nbproject/
+# Agent guidance, kept locally rather than shipped with the plugin
+AGENTS.md
+CLAUDE.md
