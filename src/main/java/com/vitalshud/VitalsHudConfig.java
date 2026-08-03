@@ -1273,9 +1273,10 @@ public interface VitalsHudConfig extends Config
 
 	@ConfigItem(
 		keyName = "barIconsBrighten",
-		name = "Brighten when active",
-		description = "Light an icon up while its vital is doing something: hitpoints as you take"
-			+ " damage, prayer while a prayer is on, special attack once it is armed",
+		name = "Light up when active",
+		description = "Mark an icon while its vital is doing something: hitpoints brightens as you"
+			+ " take damage, prayer and special attack take a border while a prayer is on and once"
+			+ " the special attack is armed",
 		section = barIconsSection,
 		position = 1
 	)
@@ -1297,12 +1298,26 @@ public interface VitalsHudConfig extends Config
 		return 55;
 	}
 
+	@Alpha
+	@ConfigItem(
+		keyName = "barIconsBorderColor",
+		name = "Active border colour",
+		description = "Colour of the border drawn around the prayer and special attack icons while"
+			+ " they are active",
+		section = barIconsSection,
+		position = 3
+	)
+	default Color barIconsBorderColor()
+	{
+		return new Color(255, 200, 40);
+	}
+
 	@ConfigItem(
 		keyName = "hitpointsBarIcon",
 		name = "Hitpoints icon",
 		description = "Put the hitpoints orb icon on the hitpoints bar",
 		section = barIconsSection,
-		position = 3
+		position = 4
 	)
 	default boolean hitpointsBarIcon()
 	{
@@ -1315,7 +1330,7 @@ public interface VitalsHudConfig extends Config
 		name = "Hitpoints size",
 		description = "Size of the hitpoints icon, in pixels",
 		section = barIconsSection,
-		position = 4
+		position = 5
 	)
 	default int hitpointsBarIconSize()
 	{
@@ -1328,7 +1343,7 @@ public interface VitalsHudConfig extends Config
 		name = "Hitpoints nudge X",
 		description = "Moves the hitpoints icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
-		position = 5
+		position = 6
 	)
 	default int hitpointsBarIconX()
 	{
@@ -1341,7 +1356,7 @@ public interface VitalsHudConfig extends Config
 		name = "Hitpoints nudge Y",
 		description = "Moves the hitpoints icon, and its value, up or down its bar",
 		section = barIconsSection,
-		position = 6
+		position = 7
 	)
 	default int hitpointsBarIconY()
 	{
@@ -1353,7 +1368,7 @@ public interface VitalsHudConfig extends Config
 		name = "Prayer icon",
 		description = "Put the prayer orb icon on the prayer bar",
 		section = barIconsSection,
-		position = 7
+		position = 8
 	)
 	default boolean prayerBarIcon()
 	{
@@ -1366,7 +1381,7 @@ public interface VitalsHudConfig extends Config
 		name = "Prayer size",
 		description = "Size of the prayer icon, in pixels",
 		section = barIconsSection,
-		position = 8
+		position = 9
 	)
 	default int prayerBarIconSize()
 	{
@@ -1379,7 +1394,7 @@ public interface VitalsHudConfig extends Config
 		name = "Prayer nudge X",
 		description = "Moves the prayer icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
-		position = 9
+		position = 10
 	)
 	default int prayerBarIconX()
 	{
@@ -1392,7 +1407,7 @@ public interface VitalsHudConfig extends Config
 		name = "Prayer nudge Y",
 		description = "Moves the prayer icon, and its value, up or down its bar",
 		section = barIconsSection,
-		position = 10
+		position = 11
 	)
 	default int prayerBarIconY()
 	{
@@ -1405,7 +1420,7 @@ public interface VitalsHudConfig extends Config
 		description = "Put the run icon on the run energy bar. It switches to the stamina symbol"
 			+ " while a stamina potion is up, as the orb does",
 		section = barIconsSection,
-		position = 11
+		position = 12
 	)
 	default boolean runBarIcon()
 	{
@@ -1418,7 +1433,7 @@ public interface VitalsHudConfig extends Config
 		name = "Run energy size",
 		description = "Size of the run energy icon, in pixels",
 		section = barIconsSection,
-		position = 12
+		position = 13
 	)
 	default int runBarIconSize()
 	{
@@ -1431,7 +1446,7 @@ public interface VitalsHudConfig extends Config
 		name = "Run energy nudge X",
 		description = "Moves the run energy icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
-		position = 13
+		position = 14
 	)
 	default int runBarIconX()
 	{
@@ -1444,7 +1459,7 @@ public interface VitalsHudConfig extends Config
 		name = "Run energy nudge Y",
 		description = "Moves the run energy icon, and its value, up or down its bar",
 		section = barIconsSection,
-		position = 14
+		position = 15
 	)
 	default int runBarIconY()
 	{
@@ -1456,7 +1471,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack icon",
 		description = "Put the special attack orb icon on the special attack bar",
 		section = barIconsSection,
-		position = 15
+		position = 16
 	)
 	default boolean specialBarIcon()
 	{
@@ -1469,7 +1484,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack size",
 		description = "Size of the special attack icon, in pixels",
 		section = barIconsSection,
-		position = 16
+		position = 17
 	)
 	default int specialBarIconSize()
 	{
@@ -1482,7 +1497,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack nudge X",
 		description = "Moves the special attack icon, and its value, sideways along or off its bar",
 		section = barIconsSection,
-		position = 17
+		position = 18
 	)
 	default int specialBarIconX()
 	{
@@ -1495,7 +1510,7 @@ public interface VitalsHudConfig extends Config
 		name = "Special attack nudge Y",
 		description = "Moves the special attack icon, and its value, up or down its bar",
 		section = barIconsSection,
-		position = 18
+		position = 19
 	)
 	default int specialBarIconY()
 	{

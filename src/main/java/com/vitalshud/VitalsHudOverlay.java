@@ -120,6 +120,13 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private static final int OPAQUE_ENOUGH = 24;
 
+	/**
+	 * How far a border reaches out from the artwork, in the sprite's own pixels.
+	 * Measured before the sprite is scaled up to the bar, so the border grows
+	 * with the icon rather than staying a hairline as you zoom.
+	 */
+	private static final int BORDER_REACH = 1;
+
 	private final Client client;
 	private final VitalsHudPlugin plugin;
 	private final VitalsHudConfig config;
@@ -177,6 +184,12 @@ public class VitalsHudOverlay extends Overlay
 	 * an icon up without rebuilding an image every frame.
 	 */
 	private final Map<Integer, BufferedImage> whiteMasks = new HashMap<>();
+
+	/**
+	 * Bordered copies of the bar sprites, keyed by sprite and border colour so a
+	 * recoloured border builds a new one rather than reusing the old.
+	 */
+	private final Map<Long, BufferedImage> borderMasks = new HashMap<>();
 
 	/**
 	 * What the config says about each vital, read once at the top of the frame so
@@ -615,7 +628,8 @@ public class VitalsHudOverlay extends Overlay
 
 		// The anchor is where the artwork centres, which is also where the value
 		// centres, so the two line up whatever padding the sprite carries.
-		barIcons.add(new BarIcon(barSprite(type), anchor.x, anchor.y, size, iconBrightness(type)));
+		barIcons.add(new BarIcon(barSprite(type), anchor.x, anchor.y, size,
+			iconBrightness(type), iconBorder(type)));
 	}
 
 	private static double edgeX(Rectangle2D bounds, BracketSide side)
@@ -642,12 +656,17 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
-	 * Lights an icon up while its vital is doing something.
+	 * Marks an icon while its vital is doing something.
 	 *
-	 * <p>Drawn as a white copy of the sprite laid over the original at partial
-	 * opacity, so only the artwork lights up and its transparent padding stays
-	 * transparent. Recolouring the sprite itself would need a fresh image every
-	 * frame as a fading flash moves; one white copy per sprite, kept, does not.
+	 * <p>Hitpoints washes towards white, since a hit is a moment rather than a
+	 * state and a flash reads as one. Prayer and special attack instead take a
+	 * border around the artwork, which holds for as long as they are on without
+	 * washing the symbol out.
+	 *
+	 * <p>Either way it is a prepared copy of the sprite drawn over the original,
+	 * so only the artwork is touched and its transparent padding stays clear.
+	 * Recolouring the sprite itself would need a fresh image every frame as a
+	 * fading flash moves; a copy kept per sprite does not.
 	 */
 	private void brighten(Graphics2D graphics, BarIcon icon, BufferedImage image)
 	{
@@ -656,7 +675,10 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		BufferedImage mask = whiteMask(icon.sprite, image);
+		BufferedImage mask = icon.border == null
+			? whiteMask(icon.sprite, image)
+			: borderMask(icon.sprite, image, icon.border);
+
 		if (mask == null)
 		{
 			return;
@@ -669,8 +691,13 @@ public class VitalsHudOverlay extends Overlay
 		float carried = previous instanceof AlphaComposite
 			? ((AlphaComposite) previous).getAlpha() : 1f;
 
+		// A border carries its own alpha in its colour, so the strength setting is
+		// left to the wash it was written for. Held at full, a border faded to the
+		// same degree as a flash would barely read as one.
+		float strength = icon.border == null ? icon.brightness : 1f;
+
 		graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
-			Math.min(1f, carried * icon.brightness)));
+			Math.min(1f, carried * strength)));
 
 		drawIconCentred(graphics, icon.sprite, mask, icon.x, icon.y, icon.size);
 
@@ -713,6 +740,84 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
+	 * A copy of a sprite holding only a border traced around its artwork, in the
+	 * given colour.
+	 *
+	 * <p>The border is grown outwards into the sprite's own padding rather than
+	 * onto a larger canvas, so the copy stays the same size as the original and
+	 * lines up on the same centre without a second measurement. Artwork running
+	 * hard to the edge of its image has no padding left to grow into, and loses
+	 * its border along that edge.
+	 */
+	private BufferedImage borderMask(int spriteId, BufferedImage icon, Color color)
+	{
+		long key = ((long) spriteId << 32) | (color.getRGB() & 0xffffffffL);
+
+		BufferedImage cached = borderMasks.get(key);
+		if (cached != null)
+		{
+			return cached;
+		}
+
+		int width = icon.getWidth();
+		int height = icon.getHeight();
+
+		if (width <= 0 || height <= 0)
+		{
+			return null;
+		}
+
+		BufferedImage mask = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+		int rgb = color.getRGB() & 0x00ffffff;
+		int alpha = (color.getAlpha() & 0xff) << 24;
+
+		for (int y = 0; y < height; y++)
+		{
+			for (int x = 0; x < width; x++)
+			{
+				if (!opaque(icon, x, y) && touchesArtwork(icon, x, y))
+				{
+					mask.setRGB(x, y, alpha | rgb);
+				}
+			}
+		}
+
+		borderMasks.put(key, mask);
+
+		return mask;
+	}
+
+	/**
+	 * Whether a clear pixel has artwork within a step of it, which is what makes
+	 * it part of the border.
+	 */
+	private static boolean touchesArtwork(BufferedImage icon, int x, int y)
+	{
+		for (int dy = -BORDER_REACH; dy <= BORDER_REACH; dy++)
+		{
+			for (int dx = -BORDER_REACH; dx <= BORDER_REACH; dx++)
+			{
+				if (opaque(icon, x + dx, y + dy))
+				{
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean opaque(BufferedImage icon, int x, int y)
+	{
+		if (x < 0 || y < 0 || x >= icon.getWidth() || y >= icon.getHeight())
+		{
+			return false;
+		}
+
+		return (icon.getRGB(x, y) >>> 24) >= OPAQUE_ENOUGH;
+	}
+
+	/**
 	 * How brightly a vital's icon should be lit, 0 for not at all.
 	 *
 	 * <p>Each vital lights for its own reason: hitpoints as a hit lands, fading
@@ -742,6 +847,20 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
+	 * The border colour a vital's icon takes while active, or null for the ones
+	 * that wash towards white instead.
+	 *
+	 * <p>Prayer and special attack hold their state for as long as they are on,
+	 * and a wash held that long buries the symbol underneath it. A border marks
+	 * the icon while leaving it legible.
+	 */
+	private Color iconBorder(VitalType type)
+	{
+		return type == VitalType.PRAYER || type == VitalType.SPECIAL
+			? config.barIconsBorderColor() : null;
+	}
+
+	/**
 	 * A skill icon waiting to be drawn, centred on its anchor.
 	 */
 	private static final class BarIcon
@@ -752,13 +871,20 @@ public class VitalsHudOverlay extends Overlay
 		final int size;
 		final float brightness;
 
-		BarIcon(int sprite, int x, int y, int size, float brightness)
+		/**
+		 * Colour of the border to mark this icon with, or null to wash it towards
+		 * white instead.
+		 */
+		final Color border;
+
+		BarIcon(int sprite, int x, int y, int size, float brightness, Color border)
 		{
 			this.sprite = sprite;
 			this.x = x;
 			this.y = y;
 			this.size = size;
 			this.brightness = brightness;
+			this.border = border;
 		}
 	}
 

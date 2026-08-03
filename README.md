@@ -110,13 +110,20 @@ only when it recovers, so a stat hovering on the line does not chatter.
   weapon that is not in the table.
 - The run energy icon is read live off the run orb, so it shows whatever the game is
   showing — walking or running, and the stamina symbol while a stamina is up.
-- **Brighten when active** lights an icon up while its vital is doing something:
-  hitpoints as a hit lands, fading out over the same moment the bracket's damage
-  flash uses; prayer for as long as any prayer is on; special attack once it is
-  armed. It is drawn as a white copy of the sprite laid over the original, so only
-  the artwork lights and the padding stays clear. The hitpoints light does not
-  depend on **Flash on damage** — turning the bracket's flash off leaves the icon
-  working.
+- **Light up when active** marks an icon while its vital is doing something, in one
+  of two ways. Hitpoints washes towards white as a hit lands and fades out over the
+  same moment the bracket's damage flash uses — a hit is an event, and a flash reads
+  as one. Prayer and special attack instead take a border, held for as long as a
+  prayer is on or the special attack is armed; a wash held that long would bury the
+  symbol under it. **Brighten by (%)** sets the wash; the border takes its opacity
+  from the alpha channel of **Active border colour**.
+- Both are prepared copies of the sprite drawn over the original, built once and
+  kept, so only the artwork is marked and its padding stays clear. The border grows
+  outwards into the sprite's own padding rather than onto a larger canvas, which
+  keeps it on the same centre as everything else — artwork running hard to the edge
+  of its image loses its border along that edge.
+- The hitpoints light does not depend on **Flash on damage** — turning the bracket's
+  flash off leaves the icon working.
 - Boost icons show only your true boosts. A combined potion supersedes the singles
   it contains, so a divine super combat does not also list attack, strength and
   defence.
