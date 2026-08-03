@@ -1007,8 +1007,8 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		List<BufferedImage> icons = plugin.getActiveBuffs();
-		if (icons.isEmpty())
+		List<VitalsHudPlugin.ActiveBuff> buffs = plugin.getActiveBuffs();
+		if (buffs.isEmpty())
 		{
 			return;
 		}
@@ -1016,32 +1016,81 @@ public class VitalsHudOverlay extends Overlay
 		BracketSide side = config.hitpointsSide();
 		int size = config.buffIconSize();
 		boolean vertical = side.isUpright();
-
-		int[] origin = attachedOrigin(hitpointsBounds, side, size, icons.size(),
-			config.buffDistance(), config.buffNudgeX(), config.buffNudgeY());
-
-		int x = origin[0];
-		int y = origin[1];
 		int spacing = size + Math.max(3, size / 4);
 
-		for (BufferedImage icon : icons)
+		// Wrapped into a grid rather than run out in one line: a long single file
+		// of potions ends up taller than the character it belongs to.
+		int perLine = Math.max(1, config.buffWrap());
+		int[] origin = attachedOrigin(hitpointsBounds, side, size, Math.min(buffs.size(), perLine),
+			config.buffDistance(), config.buffNudgeX(), config.buffNudgeY());
+
+		// Later lines step further away from the character rather than across it.
+		int step = vertical
+			? (side == BracketSide.LEFT ? -spacing : spacing)
+			: (side == BracketSide.TOP ? -spacing : spacing);
+
+		for (int i = 0; i < buffs.size(); i++)
 		{
-			// A potion image is fetched asynchronously and arrives blank on the
-			// first frame or two, so an empty one is simply skipped.
-			if (icon != null)
-			{
-				drawIcon(graphics, icon, vertical ? x - size / 2 : x, y, size);
-			}
+			VitalsHudPlugin.ActiveBuff buff = buffs.get(i);
+
+			int line = i / perLine;
+			int slot = i % perLine;
+
+			int x = origin[0] + (vertical ? line * step : slot * spacing);
+			int y = origin[1] + (vertical ? slot * spacing : line * step);
 
 			if (vertical)
 			{
-				y += spacing;
+				x -= size / 2;
 			}
-			else
+
+			// A potion image is fetched asynchronously and arrives blank on the
+			// first frame or two, so an empty one is simply skipped.
+			if (buff.icon != null)
 			{
-				x += spacing;
+				drawIcon(graphics, buff.icon, x, y, size);
+			}
+
+			String label = buffLabel(buff);
+			if (label != null)
+			{
+				drawCentered(graphics, label, x + size / 2,
+					y + size / 2 + config.buffTimerSize() / 2, Color.WHITE,
+					config.buffTimerSize());
 			}
 		}
+	}
+
+	/**
+	 * What to write over a buff's icon, or null for nothing.
+	 *
+	 * <p>An effect that boosts no skill has no level worth reporting, so it falls
+	 * back to its time rather than showing a blank icon.
+	 */
+	private String buffLabel(VitalsHudPlugin.ActiveBuff buff)
+	{
+		BuffLabel label = config.buffLabel();
+
+		if (label == BuffLabel.LEVEL && buff.level > 0)
+		{
+			return String.valueOf(buff.level);
+		}
+
+		return label != BuffLabel.NONE && buff.seconds > 0 ? formatTime(buff.seconds) : null;
+	}
+
+	/**
+	 * A countdown as minutes and seconds once it is over a minute, and plain
+	 * seconds below that, so the common case stays short.
+	 */
+	private static String formatTime(int seconds)
+	{
+		if (seconds < 60)
+		{
+			return String.valueOf(seconds);
+		}
+
+		return seconds / 60 + ":" + String.format("%02d", seconds % 60);
 	}
 
 	/**

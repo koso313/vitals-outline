@@ -1278,6 +1278,46 @@ public interface VitalsHudConfig extends Config
 		return 18;
 	}
 
+	@Range(min = 1, max = 8)
+	@ConfigItem(
+		keyName = "buffWrap",
+		name = "Icons per line",
+		description = "How many icons before the row wraps onto another line, so a long list grows"
+			+ " into a grid rather than a single file taller than your character",
+		section = buffsSection,
+		position = 2
+	)
+	default int buffWrap()
+	{
+		return 4;
+	}
+
+	@ConfigItem(
+		keyName = "buffLabel",
+		name = "Label",
+		description = "What to write over each icon: how long the effect has left, or the level it"
+			+ " has your skill boosted to. Effects that boost nothing always show their time",
+		section = buffsSection,
+		position = 3
+	)
+	default BuffLabel buffLabel()
+	{
+		return BuffLabel.TIMER;
+	}
+
+	@Range(min = 6, max = 20)
+	@ConfigItem(
+		keyName = "buffTimerSize",
+		name = "Label size",
+		description = "Size of the text over each icon, in pixels",
+		section = buffsSection,
+		position = 4
+	)
+	default int buffTimerSize()
+	{
+		return 11;
+	}
+
 	@Range(min = 0, max = 80)
 	@ConfigItem(
 		keyName = "buffDistance",
@@ -1285,7 +1325,7 @@ public interface VitalsHudConfig extends Config
 		description = "How far the icons sit outside the hitpoints bracket, in pixels."
 			+ " Which way that is follows the side the bracket is on",
 		section = buffsSection,
-		position = 2
+		position = 5
 	)
 	default int buffDistance()
 	{
@@ -1298,7 +1338,7 @@ public interface VitalsHudConfig extends Config
 		name = "Nudge X",
 		description = "Moves the icons sideways from where they would otherwise sit",
 		section = buffsSection,
-		position = 3
+		position = 6
 	)
 	default int buffNudgeX()
 	{
@@ -1311,7 +1351,7 @@ public interface VitalsHudConfig extends Config
 		name = "Nudge Y",
 		description = "Moves the icons up or down from where they would otherwise sit",
 		section = buffsSection,
-		position = 4
+		position = 7
 	)
 	default int buffNudgeY()
 	{

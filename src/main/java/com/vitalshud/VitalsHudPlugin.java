@@ -67,6 +67,11 @@ public class VitalsHudPlugin extends Plugin
 	private static final long FLASH_MILLIS = 350L;
 
 	/**
+	 * Seconds in one game tick.
+	 */
+	private static final float TICK_SECONDS = 0.6f;
+
+	/**
 	 * Items that make prayer potions restore more. Matched on name so that the
 	 * imbued and upgraded variants are all covered by one entry.
 	 */
@@ -95,7 +100,8 @@ public class VitalsHudPlugin extends Plugin
 		"scaleWithZoom", "scaleWithCharacter", "useModelOutline", "modelTrim",
 		"swingTimer", "swingTimerColor",
 		"barValueDirection", "prayerDirection",
-		"showTargetBar", "targetLabel", "targetColor"
+		"showTargetBar", "targetLabel", "targetColor",
+		"showBuffTimers"
 	};
 
 	@Inject
@@ -129,6 +135,17 @@ public class VitalsHudPlugin extends Plugin
 	private final Set<VitalType> lowVitals = EnumSet.noneOf(VitalType.class);
 
 	/**
+	 * What each buff's countdown unit has been measured to be worth.
+	 */
+	private final Map<Buff, BuffTiming> buffTimings = new EnumMap<>(Buff.class);
+
+	/**
+	 * Poison immunity is not one of the {@link Buff} entries, having no varbit of
+	 * its own, so its countdown is timed separately.
+	 */
+	private final BuffTiming immunityTiming = new BuffTiming(1);
+
+	/**
 	 * Prayers currently on. Rebuilt once a tick rather than per frame, since the
 	 * overlay would otherwise walk the whole prayer list every time it draws.
 	 */
@@ -138,7 +155,7 @@ public class VitalsHudPlugin extends Plugin
 	 * Icons for the potion effects currently running, in the order they should be
 	 * shown. Built once a tick alongside the prayers.
 	 */
-	private List<BufferedImage> activeBuffs = Collections.emptyList();
+	private List<ActiveBuff> activeBuffs = Collections.emptyList();
 
 	@Getter
 	private int poisonState;
@@ -206,6 +223,7 @@ public class VitalsHudPlugin extends Plugin
 		lowVitals.clear();
 		activePrayers = Collections.emptyList();
 		activeBuffs = Collections.emptyList();
+		buffTimings.clear();
 		previewType = null;
 		previewAmount = 0;
 		holyWrench = false;
@@ -449,22 +467,140 @@ public class VitalsHudPlugin extends Plugin
 			return;
 		}
 
-		List<BufferedImage> icons = new ArrayList<>();
+		Set<Buff> up = EnumSet.noneOf(Buff.class);
 
 		for (Buff buff : Buff.values())
 		{
-			if (client.getVarbitValue(buff.varbit()) > 0)
+			if (client.getVarbitValue(buff.activeVarbit()) > 0)
 			{
-				icons.add(itemManager.getImage(buff.icon()));
+				up.add(buff);
 			}
 		}
 
-		if (client.getVarpValue(VarPlayerID.POISON) < 0)
+		// Some combined potions set their components' timers without setting one of
+		// their own, so a full set of components is taken as the combination.
+		for (Buff buff : Buff.values())
 		{
-			icons.add(itemManager.getImage(Buff.immunityIcon()));
+			Set<Buff> parts = buff.components();
+			if (!parts.isEmpty() && up.containsAll(parts))
+			{
+				up.add(buff);
+			}
 		}
 
-		activeBuffs = icons;
+		// Once the combination is known, its parts would only say the same thing.
+		Set<Buff> hidden = EnumSet.noneOf(Buff.class);
+		for (Buff buff : up)
+		{
+			hidden.addAll(buff.supersedes());
+		}
+
+		up.removeAll(hidden);
+
+		List<ActiveBuff> active = new ArrayList<>(up.size() + 1);
+
+		for (Buff buff : Buff.values())
+		{
+			if (up.contains(buff))
+			{
+				int level = buff.skill() == null ? -1 : client.getBoostedSkillLevel(buff.skill());
+				active.add(new ActiveBuff(itemManager.getImage(buff.icon()),
+					remainingSeconds(buff), level));
+			}
+		}
+
+		// Immunity is a negative poison value rather than a countdown of its own,
+		// so its remaining time is timed the same way a buff's is.
+		int poison = client.getVarpValue(VarPlayerID.POISON);
+		if (poison < 0)
+		{
+			active.add(new ActiveBuff(itemManager.getImage(Buff.immunityIcon()),
+				timeRemaining(immunityTiming, -poison), -1));
+		}
+
+		activeBuffs = active;
+	}
+
+	/**
+	 * How long a buff has left, in seconds, or -1 when it cannot be worked out.
+	 *
+	 * <p>The countdown varbits do not share a unit - some fall once a tick, others
+	 * once every ten or thirty - and nothing publishes which. Rather than keep a
+	 * table of guesses, each one is timed: when the number drops, the ticks it
+	 * took to drop tell us what a unit is worth, and every later reading uses
+	 * that. A seeded guess covers the moments before the first drop.
+	 */
+	private int remainingSeconds(Buff buff)
+	{
+		BuffTiming timing = buffTimings.computeIfAbsent(buff,
+			key -> new BuffTiming(key.seedTicksPerUnit()));
+
+		return timeRemaining(timing, client.getVarbitValue(buff.durationVarbit()));
+	}
+
+	private int timeRemaining(BuffTiming timing, int value)
+	{
+		if (value <= 0)
+		{
+			return -1;
+		}
+
+		int tick = client.getTickCount();
+
+		if (timing.lastValue > value && timing.lastChangeTick != Integer.MIN_VALUE)
+		{
+			int elapsed = tick - timing.lastChangeTick;
+			int dropped = timing.lastValue - value;
+
+			if (elapsed > 0 && dropped > 0)
+			{
+				timing.ticksPerUnit = Math.max(1, Math.min(120, elapsed / dropped));
+			}
+		}
+
+		if (timing.lastValue != value)
+		{
+			timing.lastValue = value;
+			timing.lastChangeTick = tick;
+		}
+
+		return Math.round(value * timing.ticksPerUnit * TICK_SECONDS);
+	}
+
+	/**
+	 * What one unit of a buff's countdown has been observed to be worth.
+	 */
+	private static final class BuffTiming
+	{
+		private int ticksPerUnit;
+		private int lastValue = -1;
+		private int lastChangeTick = Integer.MIN_VALUE;
+
+		BuffTiming(int seed)
+		{
+			this.ticksPerUnit = seed;
+		}
+	}
+
+	/**
+	 * A buff to draw: its icon, and how long it has left.
+	 */
+	static final class ActiveBuff
+	{
+		final BufferedImage icon;
+		final int seconds;
+
+		/**
+		 * Boosted level of the skill this effect raises, or -1 when it raises none.
+		 */
+		final int level;
+
+		ActiveBuff(BufferedImage icon, int seconds, int level)
+		{
+			this.icon = icon;
+			this.seconds = seconds;
+			this.level = level;
+		}
 	}
 
 	/**
@@ -639,7 +775,7 @@ public class VitalsHudPlugin extends Plugin
 		return meters.get(type);
 	}
 
-	List<BufferedImage> getActiveBuffs()
+	List<ActiveBuff> getActiveBuffs()
 	{
 		return activeBuffs;
 	}
