@@ -1,7 +1,6 @@
 package com.vitalshud;
 
 import com.google.inject.Provides;
-import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -37,6 +36,7 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -65,11 +65,6 @@ public class VitalsHudPlugin extends Plugin
 	 * How long the damage flash lasts.
 	 */
 	private static final long FLASH_MILLIS = 350L;
-
-	/**
-	 * Seconds in one game tick.
-	 */
-	private static final float TICK_SECONDS = 0.6f;
 
 	/**
 	 * Items that make prayer potions restore more. Matched on name so that the
@@ -101,7 +96,9 @@ public class VitalsHudPlugin extends Plugin
 		"swingTimer", "swingTimerColor",
 		"barValueDirection", "prayerDirection",
 		"showTargetBar", "targetLabel", "targetColor",
-		"showBuffTimers"
+		"showBuffTimers", "showBuffs", "buffIconSize", "buffWrap", "buffLabel",
+		"buffTimerSize", "buffDistance", "buffNudgeX", "buffNudgeY",
+		"boostedColor", "drainedColor", "levelColor"
 	};
 
 	@Inject
@@ -135,27 +132,21 @@ public class VitalsHudPlugin extends Plugin
 	private final Set<VitalType> lowVitals = EnumSet.noneOf(VitalType.class);
 
 	/**
-	 * What each buff's countdown unit has been measured to be worth.
-	 */
-	private final Map<Buff, BuffTiming> buffTimings = new EnumMap<>(Buff.class);
-
-	/**
-	 * Poison immunity is not one of the {@link Buff} entries, having no varbit of
-	 * its own, so its countdown is timed separately.
-	 */
-	private final BuffTiming immunityTiming = new BuffTiming(1);
-
-	/**
 	 * Prayers currently on. Rebuilt once a tick rather than per frame, since the
 	 * overlay would otherwise walk the whole prayer list every time it draws.
 	 */
 	private List<Prayer> activePrayers = Collections.emptyList();
 
 	/**
-	 * Icons for the potion effects currently running, in the order they should be
-	 * shown. Built once a tick alongside the prayers.
+	 * The combat levels worth showing, rebuilt once a tick.
 	 */
-	private List<ActiveBuff> activeBuffs = Collections.emptyList();
+	private List<StatBoost> boosts = Collections.emptyList();
+
+	/**
+	 * Kills left on the current slayer task, or 0 when there is no task.
+	 */
+	@Getter
+	private int slayerCount;
 
 	@Getter
 	private int poisonState;
@@ -222,8 +213,7 @@ public class VitalsHudPlugin extends Plugin
 		readings.clear();
 		lowVitals.clear();
 		activePrayers = Collections.emptyList();
-		activeBuffs = Collections.emptyList();
-		buffTimings.clear();
+		boosts = Collections.emptyList();
 		previewType = null;
 		previewAmount = 0;
 		holyWrench = false;
@@ -245,6 +235,67 @@ public class VitalsHudPlugin extends Plugin
 	public void onGameTick(GameTick event)
 	{
 		refresh();
+	}
+
+	/**
+	 * Keeps the pairs that share an axis on opposite sides.
+	 *
+	 * <p>Hitpoints and prayer hold the two flanks between them, special attack and
+	 * run energy the two ends. Moving one onto its partner's side pushes that
+	 * partner across rather than letting both pile onto one side, so the four can
+	 * be rearranged without ever having to clear a side first.
+	 */
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (!VitalsHudConfig.GROUP.equals(event.getGroup()))
+		{
+			return;
+		}
+
+		switch (event.getKey())
+		{
+			case "hitpointsSide":
+				if (config.hitpointsSide() == config.prayerSide())
+				{
+					set("prayerSide", config.hitpointsSide().opposite());
+				}
+				break;
+
+			case "prayerSide":
+				if (config.prayerSide() == config.hitpointsSide())
+				{
+					set("hitpointsSide", config.prayerSide().opposite());
+				}
+				break;
+
+			case "specialSide":
+				if (config.specialSide() == config.runSide())
+				{
+					set("runSide", config.specialSide().opposite());
+				}
+				break;
+
+			case "runSide":
+				if (config.runSide() == config.specialSide())
+				{
+					set("specialSide", config.runSide().opposite());
+				}
+				break;
+
+			default:
+				break;
+		}
+	}
+
+	/**
+	 * Writing the partner's side raises another change event, but by then the two
+	 * differ, so the swap settles rather than bouncing back and forth.
+	 */
+	private void set(String key, Object value)
+	{
+		configManager.setConfiguration(VitalsHudConfig.GROUP, key, value);
+		log.debug("Moved {} to {} to keep the pair apart", key, value);
 	}
 
 	/**
@@ -318,10 +369,12 @@ public class VitalsHudPlugin extends Plugin
 		readings.put(VitalType.SPECIAL, new Reading(
 			client.getVarpValue(VarPlayerID.SA_ENERGY) / SPECIAL_SCALE, 100, 100));
 
+		slayerCount = client.getVarpValue(VarPlayerID.SLAYER_COUNT);
+
 		updateCombat();
 		updatePoison();
 		updatePrayers();
-		updateBuffs();
+		updateBoosts();
 		updateAlerts();
 	}
 
@@ -459,149 +512,54 @@ public class VitalsHudPlugin extends Plugin
 	 * immunity is the odd one out: it shows as a negative poison value rather
 	 * than a timer of its own.
 	 */
-	private void updateBuffs()
+	/**
+	 * Collects the combat levels worth showing.
+	 *
+	 * <p>Reads the levels themselves rather than tracking what changed them, so a
+	 * potion, an imbued heart and a rock cake all register the same way and
+	 * nothing has to know which is which.
+	 */
+	private void updateBoosts()
 	{
-		if (!config.showBuffs())
+		if (!config.showBoosts())
 		{
-			activeBuffs = Collections.emptyList();
+			boosts = Collections.emptyList();
 			return;
 		}
 
-		Set<Buff> up = EnumSet.noneOf(Buff.class);
+		List<StatBoost> current = new ArrayList<>(BoostedSkill.values().length);
 
-		for (Buff buff : Buff.values())
+		for (BoostedSkill skill : BoostedSkill.values())
 		{
-			if (client.getVarbitValue(buff.activeVarbit()) > 0)
+			int boosted = client.getBoostedSkillLevel(skill.skill());
+			int real = client.getRealSkillLevel(skill.skill());
+
+			if (boosted != real || config.showUnboosted())
 			{
-				up.add(buff);
+				current.add(new StatBoost(skill, boosted, real));
 			}
 		}
 
-		// Some combined potions set their components' timers without setting one of
-		// their own, so a full set of components is taken as the combination.
-		for (Buff buff : Buff.values())
-		{
-			Set<Buff> parts = buff.components();
-			if (!parts.isEmpty() && up.containsAll(parts))
-			{
-				up.add(buff);
-			}
-		}
-
-		// Once the combination is known, its parts would only say the same thing.
-		Set<Buff> hidden = EnumSet.noneOf(Buff.class);
-		for (Buff buff : up)
-		{
-			hidden.addAll(buff.supersedes());
-		}
-
-		up.removeAll(hidden);
-
-		List<ActiveBuff> active = new ArrayList<>(up.size() + 1);
-
-		for (Buff buff : Buff.values())
-		{
-			if (up.contains(buff))
-			{
-				int level = buff.skill() == null ? -1 : client.getBoostedSkillLevel(buff.skill());
-				active.add(new ActiveBuff(itemManager.getImage(buff.icon()),
-					remainingSeconds(buff), level));
-			}
-		}
-
-		// Immunity is a negative poison value rather than a countdown of its own,
-		// so its remaining time is timed the same way a buff's is.
-		int poison = client.getVarpValue(VarPlayerID.POISON);
-		if (poison < 0)
-		{
-			active.add(new ActiveBuff(itemManager.getImage(Buff.immunityIcon()),
-				timeRemaining(immunityTiming, -poison), -1));
-		}
-
-		activeBuffs = active;
+		boosts = current;
 	}
 
 	/**
-	 * How long a buff has left, in seconds, or -1 when it cannot be worked out.
-	 *
-	 * <p>The countdown varbits do not share a unit - some fall once a tick, others
-	 * once every ten or thirty - and nothing publishes which. Rather than keep a
-	 * table of guesses, each one is timed: when the number drops, the ticks it
-	 * took to drop tell us what a unit is worth, and every later reading uses
-	 * that. A seeded guess covers the moments before the first drop.
+	 * A combat skill's current level against what it should be.
 	 */
-	private int remainingSeconds(Buff buff)
+	static final class StatBoost
 	{
-		BuffTiming timing = buffTimings.computeIfAbsent(buff,
-			key -> new BuffTiming(key.seedTicksPerUnit()));
+		final BoostedSkill skill;
+		final int boosted;
+		final int real;
 
-		return timeRemaining(timing, client.getVarbitValue(buff.durationVarbit()));
-	}
-
-	private int timeRemaining(BuffTiming timing, int value)
-	{
-		if (value <= 0)
+		StatBoost(BoostedSkill skill, int boosted, int real)
 		{
-			return -1;
-		}
-
-		int tick = client.getTickCount();
-
-		if (timing.lastValue > value && timing.lastChangeTick != Integer.MIN_VALUE)
-		{
-			int elapsed = tick - timing.lastChangeTick;
-			int dropped = timing.lastValue - value;
-
-			if (elapsed > 0 && dropped > 0)
-			{
-				timing.ticksPerUnit = Math.max(1, Math.min(120, elapsed / dropped));
-			}
-		}
-
-		if (timing.lastValue != value)
-		{
-			timing.lastValue = value;
-			timing.lastChangeTick = tick;
-		}
-
-		return Math.round(value * timing.ticksPerUnit * TICK_SECONDS);
-	}
-
-	/**
-	 * What one unit of a buff's countdown has been observed to be worth.
-	 */
-	private static final class BuffTiming
-	{
-		private int ticksPerUnit;
-		private int lastValue = -1;
-		private int lastChangeTick = Integer.MIN_VALUE;
-
-		BuffTiming(int seed)
-		{
-			this.ticksPerUnit = seed;
+			this.skill = skill;
+			this.boosted = boosted;
+			this.real = real;
 		}
 	}
 
-	/**
-	 * A buff to draw: its icon, and how long it has left.
-	 */
-	static final class ActiveBuff
-	{
-		final BufferedImage icon;
-		final int seconds;
-
-		/**
-		 * Boosted level of the skill this effect raises, or -1 when it raises none.
-		 */
-		final int level;
-
-		ActiveBuff(BufferedImage icon, int seconds, int level)
-		{
-			this.icon = icon;
-			this.seconds = seconds;
-			this.level = level;
-		}
-	}
 
 	/**
 	 * Sounds once as a vital crosses its threshold downwards. Crossing back up
@@ -775,9 +733,9 @@ public class VitalsHudPlugin extends Plugin
 		return meters.get(type);
 	}
 
-	List<ActiveBuff> getActiveBuffs()
+	List<StatBoost> getBoosts()
 	{
-		return activeBuffs;
+		return boosts;
 	}
 
 	List<Prayer> getActivePrayers()

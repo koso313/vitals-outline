@@ -92,12 +92,12 @@ public interface VitalsHudConfig extends Config
 	String prayersSection = "prayersSection";
 
 	@ConfigSection(
-		name = "Buff icons",
-		description = "Icons for the potion effects you have running",
+		name = "Boost icons",
+		description = "Your combat levels as they stand, boosted or drained",
 		position = 10,
 		closedByDefault = true
 	)
-	String buffsSection = "buffsSection";
+	String boostsSection = "boostsSection";
 
 	// ---------------------------------------------------------------- Segments
 
@@ -134,9 +134,9 @@ public interface VitalsHudConfig extends Config
 		section = segmentsSection,
 		position = 2
 	)
-	default BracketSide hitpointsSide()
+	default HorizontalSide hitpointsSide()
 	{
-		return BracketSide.LEFT;
+		return HorizontalSide.LEFT;
 	}
 
 	@Alpha
@@ -172,9 +172,9 @@ public interface VitalsHudConfig extends Config
 		section = segmentsSection,
 		position = 5
 	)
-	default BracketSide prayerSide()
+	default HorizontalSide prayerSide()
 	{
-		return BracketSide.LEFT;
+		return HorizontalSide.RIGHT;
 	}
 
 	@ConfigItem(
@@ -222,9 +222,9 @@ public interface VitalsHudConfig extends Config
 		section = segmentsSection,
 		position = 9
 	)
-	default BracketSide runSide()
+	default VerticalSide runSide()
 	{
-		return BracketSide.BOTTOM;
+		return VerticalSide.BOTTOM;
 	}
 
 	@ConfigItem(
@@ -272,9 +272,9 @@ public interface VitalsHudConfig extends Config
 		section = segmentsSection,
 		position = 13
 	)
-	default BracketSide specialSide()
+	default VerticalSide specialSide()
 	{
-		return BracketSide.TOP;
+		return VerticalSide.TOP;
 	}
 
 	@ConfigItem(
@@ -1198,12 +1198,25 @@ public interface VitalsHudConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "prayerScaleWithCharacter",
+		name = "Scale with character",
+		description = "Grow and shrink the icons with your character as you zoom, so they stay in"
+			+ " proportion. Off, they hold a fixed size on screen",
+		section = prayersSection,
+		position = 3
+	)
+	default boolean prayerScaleWithCharacter()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "prayerLayout",
 		name = "Layout",
 		description = "Attach the prayers to the prayer bracket - taking its side and running along"
 			+ " it - or leave them stacked with the value row",
 		section = prayersSection,
-		position = 3
+		position = 4
 	)
 	default PrayerLayout prayerLayout()
 	{
@@ -1217,7 +1230,7 @@ public interface VitalsHudConfig extends Config
 		description = "How far the prayers sit outside the prayer bracket, in pixels."
 			+ " Which way that is follows the side the bracket is on",
 		section = prayersSection,
-		position = 4
+		position = 5
 	)
 	default int prayerDistance()
 	{
@@ -1230,7 +1243,7 @@ public interface VitalsHudConfig extends Config
 		name = "Nudge X",
 		description = "Moves the prayers sideways from where they would otherwise sit",
 		section = prayersSection,
-		position = 5
+		position = 6
 	)
 	default int prayerNudgeX()
 	{
@@ -1243,117 +1256,220 @@ public interface VitalsHudConfig extends Config
 		name = "Nudge Y",
 		description = "Moves the prayers up or down from where they would otherwise sit",
 		section = prayersSection,
-		position = 6
+		position = 7
 	)
 	default int prayerNudgeY()
 	{
 		return 0;
 	}
 
-	// ------------------------------------------------------------- Buff icons
+	// ------------------------------------------------------------ Boost icons
 
 	@ConfigItem(
-		keyName = "showBuffs",
-		name = "Show potion buffs",
-		description = "Icons for the potion effects you have running - overloads, divines, antifire,"
-			+ " stamina, goading and poison immunity - shown against the hitpoints bracket",
-		section = buffsSection,
+		keyName = "showBoosts",
+		name = "Show boosted levels",
+		description = "An icon per combat skill showing the level it is currently at, so a potion,"
+			+ " an imbued heart or a drain all read the same way",
+		section = boostsSection,
 		position = 0
 	)
-	default boolean showBuffs()
+	default boolean showBoosts()
 	{
 		return false;
 	}
 
-	@Range(min = 8, max = 32)
 	@ConfigItem(
-		keyName = "buffIconSize",
-		name = "Icon size",
-		description = "Size of each buff icon, in pixels",
-		section = buffsSection,
+		keyName = "showUnboosted",
+		name = "Show unboosted skills",
+		description = "Keep every skill on screen at its ordinary level. Off, a skill only appears"
+			+ " while it is boosted or drained",
+		section = boostsSection,
 		position = 1
 	)
-	default int buffIconSize()
+	default boolean showUnboosted()
 	{
-		return 18;
+		return false;
 	}
 
-	@Range(min = 1, max = 8)
+	@Range(min = 8, max = 40)
 	@ConfigItem(
-		keyName = "buffWrap",
-		name = "Icons per line",
-		description = "How many icons before the row wraps onto another line, so a long list grows"
-			+ " into a grid rather than a single file taller than your character",
-		section = buffsSection,
+		keyName = "boostIconSize",
+		name = "Icon size",
+		description = "Size of each skill icon, in pixels",
+		section = boostsSection,
 		position = 2
 	)
-	default int buffWrap()
+	default int boostIconSize()
 	{
-		return 4;
+		return 22;
 	}
 
+	@Range(min = 1, max = 5)
 	@ConfigItem(
-		keyName = "buffLabel",
-		name = "Label",
-		description = "What to write over each icon: how long the effect has left, or the level it"
-			+ " has your skill boosted to. Effects that boost nothing always show their time",
-		section = buffsSection,
+		keyName = "boostWrap",
+		name = "Icons per line",
+		description = "How many icons before the run wraps onto another line",
+		section = boostsSection,
 		position = 3
 	)
-	default BuffLabel buffLabel()
+	default int boostWrap()
 	{
-		return BuffLabel.TIMER;
+		return 5;
 	}
 
 	@Range(min = 6, max = 20)
 	@ConfigItem(
-		keyName = "buffTimerSize",
-		name = "Label size",
-		description = "Size of the text over each icon, in pixels",
-		section = buffsSection,
+		keyName = "boostLabelSize",
+		name = "Level size",
+		description = "Size of the level written over each icon, in pixels",
+		section = boostsSection,
 		position = 4
 	)
-	default int buffTimerSize()
+	default int boostLabelSize()
 	{
-		return 11;
+		return 12;
+	}
+
+	@ConfigItem(
+		keyName = "showSlayerCount",
+		name = "Show slayer task count",
+		description = "A slayer icon alongside the combat levels, carrying the kills left on your"
+			+ " current task. It stays away while you have no task",
+		section = boostsSection,
+		position = 5
+	)
+	default boolean showSlayerCount()
+	{
+		return false;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "slayerCountColor",
+		name = "Slayer colour",
+		description = "Colour of the task count written on the slayer icon",
+		section = boostsSection,
+		position = 6
+	)
+	default Color slayerCountColor()
+	{
+		return new Color(190, 110, 255);
+	}
+
+	@ConfigItem(
+		keyName = "boostScaleWithCharacter",
+		name = "Scale with character",
+		description = "Grow and shrink the icons with your character as you zoom, so they stay in"
+			+ " proportion. Off, they hold a fixed size on screen",
+		section = boostsSection,
+		position = 7
+	)
+	default boolean boostScaleWithCharacter()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "attackLevelColor",
+		name = "Attack colour",
+		description = "Colour of the level written on the attack icon",
+		section = boostsSection,
+		position = 8
+	)
+	default Color attackLevelColor()
+	{
+		return new Color(255, 0, 0);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "strengthLevelColor",
+		name = "Strength colour",
+		description = "Colour of the level written on the strength icon",
+		section = boostsSection,
+		position = 9
+	)
+	default Color strengthLevelColor()
+	{
+		return new Color(255, 0, 0);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "defenceLevelColor",
+		name = "Defence colour",
+		description = "Colour of the level written on the defence icon",
+		section = boostsSection,
+		position = 10
+	)
+	default Color defenceLevelColor()
+	{
+		return new Color(255, 0, 0);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "rangedLevelColor",
+		name = "Ranged colour",
+		description = "Colour of the level written on the ranged icon",
+		section = boostsSection,
+		position = 11
+	)
+	default Color rangedLevelColor()
+	{
+		return new Color(0, 255, 0);
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "magicLevelColor",
+		name = "Magic colour",
+		description = "Colour of the level written on the magic icon",
+		section = boostsSection,
+		position = 12
+	)
+	default Color magicLevelColor()
+	{
+		return new Color(70, 145, 255);
 	}
 
 	@Range(min = 0, max = 80)
 	@ConfigItem(
-		keyName = "buffDistance",
+		keyName = "boostDistance",
 		name = "Distance",
 		description = "How far the icons sit outside the hitpoints bracket, in pixels."
 			+ " Which way that is follows the side the bracket is on",
-		section = buffsSection,
-		position = 5
+		section = boostsSection,
+		position = 13
 	)
-	default int buffDistance()
+	default int boostDistance()
 	{
-		return 14;
+		return 16;
 	}
 
 	@Range(min = -150, max = 150)
 	@ConfigItem(
-		keyName = "buffNudgeX",
+		keyName = "boostNudgeX",
 		name = "Nudge X",
 		description = "Moves the icons sideways from where they would otherwise sit",
-		section = buffsSection,
-		position = 6
+		section = boostsSection,
+		position = 14
 	)
-	default int buffNudgeX()
+	default int boostNudgeX()
 	{
 		return 0;
 	}
 
 	@Range(min = -150, max = 150)
 	@ConfigItem(
-		keyName = "buffNudgeY",
+		keyName = "boostNudgeY",
 		name = "Nudge Y",
 		description = "Moves the icons up or down from where they would otherwise sit",
-		section = buffsSection,
-		position = 7
+		section = boostsSection,
+		position = 15
 	)
-	default int buffNudgeY()
+	default int boostNudgeY()
 	{
 		return 0;
 	}

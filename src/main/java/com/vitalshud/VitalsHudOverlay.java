@@ -25,6 +25,7 @@ import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -145,6 +146,12 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private double lastSquash = 1d;
 
+	/**
+	 * How big the character is on screen this frame, for the icon rows that
+	 * choose to follow it.
+	 */
+	private float renderScale = 1f;
+
 	@Inject
 	private VitalsHudOverlay(Client client, VitalsHudPlugin plugin, VitalsHudConfig config,
 		SpriteManager spriteManager)
@@ -200,6 +207,8 @@ public class VitalsHudOverlay extends Overlay
 		// distant character gets a proportionally lighter frame.
 		float scale = (float) Math.max(MIN_SCALE,
 			Math.min(MAX_SCALE, model.getHeight() / REFERENCE_HEIGHT));
+
+		renderScale = scale;
 
 		Rectangle2D frame = frame(model, config.scalePercent() / 100f);
 
@@ -950,13 +959,13 @@ public class VitalsHudOverlay extends Overlay
 
 		if (config.showPrayers() && config.prayerLayout() == PrayerLayout.READOUTS)
 		{
-			int chip = config.prayerChipSize();
+			int chip = sized(config.prayerChipSize(), config.prayerScaleWithCharacter());
 			drawPrayers(graphics, centerX, below ? y : y - chip, chip, false);
 		}
 
 		drawBarValues(graphics);
 		drawAttachedPrayers(graphics);
-		drawAttachedBuffs(graphics);
+		drawBoosts(graphics);
 
 		graphics.setComposite(previous);
 	}
@@ -987,8 +996,8 @@ public class VitalsHudOverlay extends Overlay
 			return;
 		}
 
-		BracketSide side = config.prayerSide();
-		int chip = config.prayerChipSize();
+		BracketSide side = config.prayerSide().bracketSide();
+		int chip = sized(config.prayerChipSize(), config.prayerScaleWithCharacter());
 
 		int[] origin = attachedOrigin(prayerBounds, side, chip, active.size(),
 			config.prayerDistance(), config.prayerNudgeX(), config.prayerNudgeY());
@@ -1000,38 +1009,43 @@ public class VitalsHudOverlay extends Overlay
 	 * The potion effects running, drawn against the hitpoints bracket in the same
 	 * way the prayers are drawn against theirs.
 	 */
-	private void drawAttachedBuffs(Graphics2D graphics)
+	/**
+	 * The combat levels, each on its own skill icon, attached to the hitpoints
+	 * bracket in the same way the prayers attach to theirs.
+	 */
+	private void drawBoosts(Graphics2D graphics)
 	{
-		if (!config.showBuffs() || hitpointsBounds == null)
+		if (hitpointsBounds == null)
 		{
 			return;
 		}
 
-		List<VitalsHudPlugin.ActiveBuff> buffs = plugin.getActiveBuffs();
-		if (buffs.isEmpty())
+		List<IconEntry> entries = boostEntries();
+		if (entries.isEmpty())
 		{
 			return;
 		}
 
-		BracketSide side = config.hitpointsSide();
-		int size = config.buffIconSize();
+		BracketSide side = config.hitpointsSide().bracketSide();
+		int size = sized(config.boostIconSize(), config.boostScaleWithCharacter());
+		int labelSize = sized(config.boostLabelSize(), config.boostScaleWithCharacter());
 		boolean vertical = side.isUpright();
 		int spacing = size + Math.max(3, size / 4);
 
-		// Wrapped into a grid rather than run out in one line: a long single file
-		// of potions ends up taller than the character it belongs to.
-		int perLine = Math.max(1, config.buffWrap());
-		int[] origin = attachedOrigin(hitpointsBounds, side, size, Math.min(buffs.size(), perLine),
-			config.buffDistance(), config.buffNudgeX(), config.buffNudgeY());
+		// Wrapped into a grid rather than run out in one line: five icons in a
+		// single file end up taller than the character they belong to.
+		int perLine = Math.max(1, config.boostWrap());
+		int[] origin = attachedOrigin(hitpointsBounds, side, size, Math.min(entries.size(), perLine),
+			config.boostDistance(), config.boostNudgeX(), config.boostNudgeY());
 
 		// Later lines step further away from the character rather than across it.
 		int step = vertical
 			? (side == BracketSide.LEFT ? -spacing : spacing)
 			: (side == BracketSide.TOP ? -spacing : spacing);
 
-		for (int i = 0; i < buffs.size(); i++)
+		for (int i = 0; i < entries.size(); i++)
 		{
-			VitalsHudPlugin.ActiveBuff buff = buffs.get(i);
+			IconEntry entry = entries.get(i);
 
 			int line = i / perLine;
 			int slot = i % perLine;
@@ -1044,53 +1058,93 @@ public class VitalsHudOverlay extends Overlay
 				x -= size / 2;
 			}
 
-			// A potion image is fetched asynchronously and arrives blank on the
-			// first frame or two, so an empty one is simply skipped.
-			if (buff.icon != null)
+			// A sprite that has not been cached yet comes back null for a frame or
+			// two, so the number is still written even when the icon is missing.
+			BufferedImage icon = spriteManager.getSprite(entry.sprite, 0);
+			if (icon != null)
 			{
-				drawIcon(graphics, buff.icon, x, y, size);
+				drawIcon(graphics, icon, x, y, size);
 			}
 
-			String label = buffLabel(buff);
-			if (label != null)
-			{
-				drawCentered(graphics, label, x + size / 2,
-					y + size / 2 + config.buffTimerSize() / 2, Color.WHITE,
-					config.buffTimerSize());
-			}
+			drawCentered(graphics, entry.text, x + size / 2, y + size / 2 + labelSize / 2,
+				entry.color, labelSize);
 		}
 	}
 
 	/**
-	 * What to write over a buff's icon, or null for nothing.
-	 *
-	 * <p>An effect that boosts no skill has no level worth reporting, so it falls
-	 * back to its time rather than showing a blank icon.
+	 * The icons to draw beside the hitpoints bracket: a combat level each, and the
+	 * slayer task count if it is wanted. They share one row so that turning either
+	 * on does not push the other around.
 	 */
-	private String buffLabel(VitalsHudPlugin.ActiveBuff buff)
+	private List<IconEntry> boostEntries()
 	{
-		BuffLabel label = config.buffLabel();
+		List<IconEntry> entries = new ArrayList<>();
 
-		if (label == BuffLabel.LEVEL && buff.level > 0)
+		if (config.showBoosts())
 		{
-			return String.valueOf(buff.level);
+			for (VitalsHudPlugin.StatBoost boost : plugin.getBoosts())
+			{
+				entries.add(new IconEntry(boost.skill.sprite(), String.valueOf(boost.boosted),
+					boostColor(boost.skill)));
+			}
 		}
 
-		return label != BuffLabel.NONE && buff.seconds > 0 ? formatTime(buff.seconds) : null;
+		// No task means nothing to count, so the icon stays away rather than
+		// sitting there reading zero.
+		if (config.showSlayerCount() && plugin.getSlayerCount() > 0)
+		{
+			entries.add(new IconEntry(SpriteID.Staticons2.SLAYER,
+				String.valueOf(plugin.getSlayerCount()), config.slayerCountColor()));
+		}
+
+		return entries;
 	}
 
 	/**
-	 * A countdown as minutes and seconds once it is over a minute, and plain
-	 * seconds below that, so the common case stays short.
+	 * One icon with a number over it.
 	 */
-	private static String formatTime(int seconds)
+	private static final class IconEntry
 	{
-		if (seconds < 60)
-		{
-			return String.valueOf(seconds);
-		}
+		final int sprite;
+		final String text;
+		final Color color;
 
-		return seconds / 60 + ":" + String.format("%02d", seconds % 60);
+		IconEntry(int sprite, String text, Color color)
+		{
+			this.sprite = sprite;
+			this.text = text;
+			this.color = color;
+		}
+	}
+
+	/**
+	 * A configured size, optionally grown or shrunk to keep pace with how big the
+	 * character is on screen.
+	 */
+	private int sized(int size, boolean follow)
+	{
+		return follow ? Math.max(1, Math.round(size * renderScale)) : size;
+	}
+
+	/**
+	 * Each skill's level takes its own colour, so which icon you are looking at
+	 * reads from the number alone.
+	 */
+	private Color boostColor(BoostedSkill skill)
+	{
+		switch (skill)
+		{
+			case ATTACK:
+				return config.attackLevelColor();
+			case STRENGTH:
+				return config.strengthLevelColor();
+			case DEFENCE:
+				return config.defenceLevelColor();
+			case RANGED:
+				return config.rangedLevelColor();
+			default:
+				return config.magicLevelColor();
+		}
 	}
 
 	/**
@@ -1489,13 +1543,13 @@ public class VitalsHudOverlay extends Overlay
 		switch (type)
 		{
 			case HITPOINTS:
-				return config.hitpointsSide();
+				return config.hitpointsSide().bracketSide();
 			case PRAYER:
-				return config.prayerSide();
+				return config.prayerSide().bracketSide();
 			case RUN:
-				return config.runSide();
+				return config.runSide().bracketSide();
 			default:
-				return config.specialSide();
+				return config.specialSide().bracketSide();
 		}
 	}
 }
