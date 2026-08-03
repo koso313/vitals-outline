@@ -1,21 +1,22 @@
 # Vitals Outline
 
-Outlines your character and splits that outline into segments, each carrying a
-vital. As a vital drops, its segment drains away.
+Draws a bracket around your character for each vital. As a vital drops, its
+bracket drains away.
 
-By default it is split in half: light red for hitpoints, light blue for prayer.
-Run energy can be added as a third segment, which splits the outline into thirds,
-and special attack as a fourth.
+By default hitpoints takes the left and prayer the right. Run energy and special
+attack can be added, closing the frame from below and above.
 
 ## How it is drawn
 
 Each vital gets its own bracket: a long side with a short return turned inwards at
-each end. Hitpoints takes the left by default, prayer the right, and the optional
-vitals close the frame from below and above — each side is configurable.
+each end. Every side is configurable, and no two vitals may sit on the same side —
+choosing an occupied side moves whatever was already there.
 
 A bracket drains by tracing part of its own path rather than being clipped, so the
 fill runs around the corners instead of being cut off by them. The uprights fill
-from the bottom up; the flat brackets fill left to right.
+from the bottom up; the flat brackets fill left to right. Where an upright meets a
+flat bracket, the upright's fill stops short of the corner so the drain begins
+where its neighbour ends rather than behind it.
 
 Each stroke is laid down in passes — glow, dark rim, colour, bright core — because
 a single stroke disappears against pale ground.
@@ -46,16 +47,36 @@ was never taken from it.
 Both figures are cached. Projections fail when a point leaves the viewport at close
 zoom, and the last good reading standing in is better than a frame that resizes.
 
+## Icons and values
+
+Sprites are centred on their **artwork** rather than on their image. Game sprites
+carry uneven padding, so a heart centred by its image box sits visibly off from a
+number centred the same way. The opaque pixels are measured once per sprite and
+cached, and both the icon and its number hang off that one point.
+
+A bar's icon and its value share a single anchor, so moving the icon carries the
+number with it — including with the icon switched off, which leaves the number
+where the icon would have been.
+
+Anything that can scale with the character has its own **Scale with character**
+toggle. With it on, an icon keeps its proportion as you zoom; with it off it stays
+a fixed pixel size.
+
 ## Settings
 
 | Section | Covers |
 | --- | --- |
-| Segments | Colours, low thresholds and sides, the optional run energy and special attack brackets, and the spec-ready pulse |
+| Segments | Colours, low thresholds and sides per vital, the optional run energy and special attack brackets, and the spec-ready pulse |
 | Outline | Thickness, glow, width and height, return length, corner radius, drained colour, overall scale |
-| Animation | Smooth draining and how fast segments drop and recover |
+| Animation | Smooth draining and how fast brackets drop and recover |
 | Alerts | Low-vital brightening, pulsing, the optional warning colour and sound |
 | Visibility | Opacity in and out of combat, how long combat lasts, out-of-combat hide, and what an active prayer keeps up |
-| Extras | Restore preview, damage flash, overheal, poison tint, value text, prayer row, target bar |
+| Effects | Restore preview, damage flash, overheal, poison and venom tint |
+| Text style | Opacity, font, outline thickness and colour, and whether numbers take their vital's colour |
+| Values on brackets | Which vitals show a number, its style and size, and whether it scales with the character |
+| Prayer icons | The active-prayer row: size, spacing, distance and nudges, and hiding overheads |
+| Boost icons | Boosted combat levels, their per-skill colours, layout and placement, and the optional slayer task count |
+| Bar icons | The skill icon on each bracket: which vitals carry one, its size and its nudges |
 
 **Width** and **Height** are shares of your character rather than fixed pixels — 100
 sits exactly on them, above that gives clearance. **Return length** sets how far the
@@ -84,6 +105,14 @@ only when it recovers, so a stat hovering on the line does not chatter.
 - Anglerfish is treated as its high-level heal rather than modelled per level.
 - Overhealing past your maximum recolours the hitpoints bracket rather than
   extending it, since a full bracket has nowhere further to go.
+- The special attack bracket can be told to read **ready** from the weapon in your
+  hand rather than from a fixed percentage, falling back to the fixed figure for a
+  weapon that is not in the table.
+- The run energy icon follows the orb: it becomes the stamina symbol while a stamina
+  potion is up.
+- Boost icons show only your true boosts. A combined potion supersedes the singles
+  it contains, so a divine super combat does not also list attack, strength and
+  defence.
 - The prayer row uses the game's own icons for the standard book. Ruinous powers
   are drawn from a sheet the API does not name, so those fall back to a lettered
   chip.

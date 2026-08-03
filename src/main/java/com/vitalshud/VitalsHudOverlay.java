@@ -41,8 +41,6 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  */
 public class VitalsHudOverlay extends Overlay
 {
-	private static final int EXTRA_GAP = 4;
-
 	/**
 	 * How far the poison and venom tints pull the hitpoints colour down.
 	 */
@@ -171,6 +169,12 @@ public class VitalsHudOverlay extends Overlay
 	 */
 	private final Map<Integer, Point2D.Double> artCentres = new HashMap<>();
 
+	/**
+	 * What the config says about each vital, read once at the top of the frame so
+	 * the drawing below is not asking the same questions over and over.
+	 */
+	private Map<VitalType, VitalSettings> settings;
+
 	@Inject
 	private VitalsHudOverlay(Client client, VitalsHudPlugin plugin, VitalsHudConfig config,
 		SpriteManager spriteManager)
@@ -195,6 +199,8 @@ public class VitalsHudOverlay extends Overlay
 		{
 			return null;
 		}
+
+		settings = VitalSettings.read(config);
 
 		refreshSegments();
 		if (segments.isEmpty())
@@ -674,7 +680,7 @@ public class VitalsHudOverlay extends Overlay
 		}
 	}
 
-			/**
+	/**
 	 * How many brackets each side is carrying.
 	 */
 	private Map<BracketSide, Integer> sideCounts()
@@ -1086,13 +1092,18 @@ public class VitalsHudOverlay extends Overlay
 
 			// A sprite that has not been cached yet comes back null for a frame or
 			// two, so the number is still written even when the icon is missing.
+			// Centred on the artwork rather than the image, so a sprite with uneven
+			// padding does not leave its number sitting off to one side.
+			int centreX = x + size / 2;
+			int centreY = y + size / 2;
+
 			BufferedImage icon = spriteManager.getSprite(entry.sprite, 0);
 			if (icon != null)
 			{
-				drawIcon(graphics, icon, x, y, size);
+				drawIconCentred(graphics, entry.sprite, icon, centreX, centreY, size);
 			}
 
-			drawCentredOn(graphics, entry.text, x + size / 2, y + size / 2, entry.color, labelSize);
+			drawCentredOn(graphics, entry.text, centreX, centreY, entry.color, labelSize);
 		}
 	}
 
@@ -1491,19 +1502,6 @@ public class VitalsHudOverlay extends Overlay
 		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, previousHint);
 	}
 
-	private void drawCentered(Graphics2D graphics, String text, int centerX, int y, Color color, int size)
-	{
-		Font previousFont = graphics.getFont();
-		Object previousHint = graphics.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
-		applyFont(graphics, size);
-
-		FontMetrics metrics = graphics.getFontMetrics();
-		drawText(graphics, text, centerX - metrics.stringWidth(text) / 2, y, color);
-
-		graphics.setFont(previousFont);
-		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, previousHint);
-	}
-
 	/**
 	 * Writes a value with a dark outline behind it.
 	 *
@@ -1540,34 +1538,22 @@ public class VitalsHudOverlay extends Overlay
 
 	// ------------------------------------------------------- Per-vital settings
 
+	/**
+	 * That vital's settings as of this frame.
+	 */
+	private VitalSettings settings(VitalType type)
+	{
+		return settings.get(type);
+	}
+
 	private Color configuredColor(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsColor();
-			case PRAYER:
-				return config.prayerColor();
-			case RUN:
-				return config.runColor();
-			default:
-				return config.specialColor();
-		}
+		return settings(type).color;
 	}
 
 	private int threshold(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsThreshold();
-			case PRAYER:
-				return config.prayerThreshold();
-			case RUN:
-				return config.runThreshold();
-			default:
-				return config.specialThreshold();
-		}
+		return settings(type).threshold;
 	}
 
 	/**
@@ -1583,122 +1569,42 @@ public class VitalsHudOverlay extends Overlay
 	}
 
 	/**
-	 * The icon that vital's own orb is currently showing.
-	 *
-	 * <p>Read off the orb's icon widget rather than named from a constant. The
-	 * constants are easy to pick wrongly - the one named for the special attack is
-	 * not what the orb draws - and the orb also swaps its own symbol as things
-	 * change, the run icon becoming a stamina icon being the obvious case. Asking
-	 * the orb gets both right without a table of exceptions.
-	 *
-	 * @return the orb's sprite, or a named fallback while the orb is unavailable
+	 * The icon a vital's bar carries.
 	 */
 	private int barSprite(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return SpriteID.OrbIcon.HITPOINTS;
-			case PRAYER:
-				return SpriteID.OrbIcon.PRAYER;
-			case RUN:
-				// The orb swaps its own symbol while a stamina is up, so this
-				// follows suit rather than showing the ordinary boot throughout.
-				return client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0
-					? SpriteID.OrbIcon.RUN_ICON_SLOWED_DEPLETION
-					: SpriteID.OrbIcon.RUN;
-			default:
-				return SpriteID.OrbIcon.SPECIAL;
-		}
+		// The orb swaps its own symbol while a stamina is up, so this follows suit
+		// rather than showing the ordinary boot throughout.
+		return VitalSettings.sprite(type, client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0);
 	}
 
 	private boolean showsBarIcon(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsBarIcon();
-			case PRAYER:
-				return config.prayerBarIcon();
-			case RUN:
-				return config.runBarIcon();
-			default:
-				return config.specialBarIcon();
-		}
+		return settings(type).showIcon;
 	}
 
 	private int barIconSize(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsBarIconSize();
-			case PRAYER:
-				return config.prayerBarIconSize();
-			case RUN:
-				return config.runBarIconSize();
-			default:
-				return config.specialBarIconSize();
-		}
+		return settings(type).iconSize;
 	}
 
 	private int barIconX(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsBarIconX();
-			case PRAYER:
-				return config.prayerBarIconX();
-			case RUN:
-				return config.runBarIconX();
-			default:
-				return config.specialBarIconX();
-		}
+		return settings(type).iconX;
 	}
 
 	private int barIconY(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsBarIconY();
-			case PRAYER:
-				return config.prayerBarIconY();
-			case RUN:
-				return config.runBarIconY();
-			default:
-				return config.specialBarIconY();
-		}
+		return settings(type).iconY;
 	}
 
 	private boolean showsBarValue(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsBarValue();
-			case PRAYER:
-				return config.prayerBarValue();
-			case RUN:
-				return config.runBarValue();
-			default:
-				return config.specialBarValue();
-		}
+		return settings(type).showValue;
 	}
 
 	private BracketSide side(VitalType type)
 	{
-		switch (type)
-		{
-			case HITPOINTS:
-				return config.hitpointsSide().bracketSide();
-			case PRAYER:
-				return config.prayerSide().bracketSide();
-			case RUN:
-				return config.runSide().bracketSide();
-			default:
-				return config.specialSide().bracketSide();
-		}
+		return settings(type).side;
 	}
 }
