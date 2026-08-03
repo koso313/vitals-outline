@@ -27,8 +27,10 @@ import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
@@ -1570,12 +1572,25 @@ public class VitalsHudOverlay extends Overlay
 
 	/**
 	 * The icon a vital's bar carries.
+	 *
+	 * <p>Three of the four are named constants. Run energy is not, because it is
+	 * the one icon the game restyles on its own: it changes as run is toggled and
+	 * again while a stamina is up, and the API names only the two stamina states.
+	 * Rather than guess the rest from unnamed sprite numbers, the orb is asked
+	 * what it is currently showing, with the named pair standing in whenever the
+	 * orb is not on screen to ask.
 	 */
 	private int barSprite(VitalType type)
 	{
-		// The orb swaps its own symbol while a stamina is up, so this follows suit
-		// rather than showing the ordinary boot throughout.
-		return VitalSettings.sprite(type, client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0);
+		int named = VitalSettings.sprite(type, client.getVarbitValue(VarbitID.STAMINA_ACTIVE) > 0);
+		if (type != VitalType.RUN)
+		{
+			return named;
+		}
+
+		Widget icon = client.getWidget(InterfaceID.Orbs.RUNENERGY_ICON);
+
+		return icon == null || icon.getSpriteId() <= 0 ? named : icon.getSpriteId();
 	}
 
 	private boolean showsBarIcon(VitalType type)

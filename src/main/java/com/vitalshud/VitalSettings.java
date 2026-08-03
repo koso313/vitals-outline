@@ -76,8 +76,10 @@ final class VitalSettings
 	}
 
 	/**
-	 * The icon a vital's bar carries. Run energy takes whichever symbol the orb
-	 * is showing, since the orb swaps to a stamina symbol of its own accord.
+	 * The icon a vital's bar carries, by name.
+	 *
+	 * <p>Run energy has more states than the API names, so the overlay reads its
+	 * live icon off the orb and falls back to the stamina pair here.
 	 */
 	static int sprite(VitalType type, boolean staminaActive)
 	{

@@ -108,8 +108,10 @@ only when it recovers, so a stat hovering on the line does not chatter.
 - The special attack bracket can be told to read **ready** from the weapon in your
   hand rather than from a fixed percentage, falling back to the fixed figure for a
   weapon that is not in the table.
-- The run energy icon follows the orb: it becomes the stamina symbol while a stamina
-  potion is up.
+- The run energy icon is read live off the run orb, so it shows whatever the game is
+  showing — walking or running, and the stamina symbol while a stamina is up. The
+  other three icons are named constants; run is not, because the API names only its
+  two stamina states and the walking variant has no name to ask for.
 - Boost icons show only your true boosts. A combined potion supersedes the singles
   it contains, so a divine super combat does not also list attack, strength and
   defence.
