@@ -52,12 +52,44 @@ public interface VitalsHudConfig extends Config
 	String visibilitySection = "visibilitySection";
 
 	@ConfigSection(
-		name = "Extras",
-		description = "Restore preview, overheal, poison tint, values, prayers and target",
+		name = "Effects",
+		description = "Restore preview, damage flash, overheal and the poison tint",
 		position = 5,
 		closedByDefault = true
 	)
-	String extrasSection = "extrasSection";
+	String effectsSection = "effectsSection";
+
+	@ConfigSection(
+		name = "Text style",
+		description = "Font, outline, colour and opacity shared by every value",
+		position = 6,
+		closedByDefault = true
+	)
+	String textSection = "textSection";
+
+	@ConfigSection(
+		name = "Values on brackets",
+		description = "Each vital's value written against its own bracket",
+		position = 7,
+		closedByDefault = true
+	)
+	String bracketValuesSection = "bracketValuesSection";
+
+	@ConfigSection(
+		name = "Values in a row",
+		description = "Every value gathered into one line above or below your character",
+		position = 8,
+		closedByDefault = true
+	)
+	String rowValuesSection = "rowValuesSection";
+
+	@ConfigSection(
+		name = "Prayer icons",
+		description = "Icons for the prayers you have on",
+		position = 9,
+		closedByDefault = true
+	)
+	String prayersSection = "prayersSection";
 
 	// ---------------------------------------------------------------- Segments
 
@@ -582,14 +614,14 @@ public interface VitalsHudConfig extends Config
 		return IdleHold.PRAYER_BAR;
 	}
 
-	// ------------------------------------------------------------------ Extras
+	// ----------------------------------------------------------------- Effects
 
 	@ConfigItem(
 		keyName = "healPreview",
 		name = "Restore preview",
 		description = "Hovering food or a potion shows what it would restore as a lighter"
-			+ " extension of that segment",
-		section = extrasSection,
+			+ " extension of that bracket",
+		section = effectsSection,
 		position = 0
 	)
 	default boolean healPreview()
@@ -602,7 +634,7 @@ public interface VitalsHudConfig extends Config
 		keyName = "healPreviewColor",
 		name = "Preview colour",
 		description = "Colour of the restore preview",
-		section = extrasSection,
+		section = effectsSection,
 		position = 1
 	)
 	default Color healPreviewColor()
@@ -614,7 +646,7 @@ public interface VitalsHudConfig extends Config
 		keyName = "hitFlash",
 		name = "Flash on damage",
 		description = "Briefly brighten the hitpoints bracket when you are hit",
-		section = extrasSection,
+		section = effectsSection,
 		position = 2
 	)
 	default boolean hitFlash()
@@ -625,9 +657,8 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "showOverheal",
 		name = "Show overheal",
-		description = "Light the hitpoints bracket in a separate colour while you are above"
-			+ " your normal maximum",
-		section = extrasSection,
+		description = "Light the stretch above your normal maximum in a separate colour",
+		section = effectsSection,
 		position = 3
 	)
 	default boolean showOverheal()
@@ -639,8 +670,8 @@ public interface VitalsHudConfig extends Config
 	@ConfigItem(
 		keyName = "overhealColor",
 		name = "Overheal colour",
-		description = "Colour the hitpoints bracket takes while overhealed",
-		section = extrasSection,
+		description = "Colour of the stretch above your normal maximum",
+		section = effectsSection,
 		position = 4
 	)
 	default Color overhealColor()
@@ -652,7 +683,7 @@ public interface VitalsHudConfig extends Config
 		keyName = "poisonTint",
 		name = "Tint while poisoned",
 		description = "Darken the hitpoints bracket while poisoned, and further under venom",
-		section = extrasSection,
+		section = effectsSection,
 		position = 5
 	)
 	default boolean poisonTint()
@@ -665,7 +696,7 @@ public interface VitalsHudConfig extends Config
 		keyName = "poisonColor",
 		name = "Poison colour",
 		description = "Colour the hitpoints bracket is blended towards while poisoned",
-		section = extrasSection,
+		section = effectsSection,
 		position = 6
 	)
 	default Color poisonColor()
@@ -678,7 +709,7 @@ public interface VitalsHudConfig extends Config
 		keyName = "venomColor",
 		name = "Venom colour",
 		description = "Colour the hitpoints bracket is blended towards under venom",
-		section = extrasSection,
+		section = effectsSection,
 		position = 7
 	)
 	default Color venomColor()
@@ -686,27 +717,16 @@ public interface VitalsHudConfig extends Config
 		return new Color(40, 70, 24);
 	}
 
-	@ConfigItem(
-		keyName = "extrasPosition",
-		name = "Extras position",
-		description = "Whether the value text, prayer row and target bar sit below or above"
-			+ " your character",
-		section = extrasSection,
-		position = 8
-	)
-	default ExtrasPosition extrasPosition()
-	{
-		return ExtrasPosition.BELOW;
-	}
+	// -------------------------------------------------------------- Text style
 
 	@Range(min = 5, max = 100)
 	@ConfigItem(
 		keyName = "extrasOpacity",
-		name = "Extras opacity (%)",
-		description = "Opacity of the value text, prayer row and target bar. Kept separate from the"
-			+ " brackets so a faded resting HUD does not drag the readouts down with it",
-		section = extrasSection,
-		position = 9
+		name = "Opacity (%)",
+		description = "Opacity of every value and icon. Kept separate from the brackets so a faded"
+			+ " resting HUD does not drag the readouts down with it",
+		section = textSection,
+		position = 0
 	)
 	default int extrasOpacity()
 	{
@@ -714,26 +734,345 @@ public interface VitalsHudConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "readout",
-		name = "Value text",
-		description = "Values written beside your character. Drawn at a fixed size, so it stays"
-			+ " readable however far you zoom out",
-		section = extrasSection,
+		keyName = "textFont",
+		name = "Font",
+		description = "Typeface for every value",
+		section = textSection,
+		position = 1
+	)
+	default TextFont textFont()
+	{
+		return TextFont.RUNESCAPE_SMALL;
+	}
+
+	@Range(min = 0, max = 4)
+	@ConfigItem(
+		keyName = "textOutline",
+		name = "Outline",
+		description = "Thickness of the dark outline drawn behind every value, in pixels."
+			+ " Raise it to keep numbers readable over a bright scene; zero for none",
+		section = textSection,
+		position = 2
+	)
+	default int textOutline()
+	{
+		return 2;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "textOutlineColor",
+		name = "Outline colour",
+		description = "Colour of that outline",
+		section = textSection,
+		position = 3
+	)
+	default Color textOutlineColor()
+	{
+		return new Color(0, 0, 0, 230);
+	}
+
+	@ConfigItem(
+		keyName = "matchTextColors",
+		name = "Colour text to match",
+		description = "Write each value in its own bracket's colour. Switch off for plain white",
+		section = textSection,
+		position = 4
+	)
+	default boolean matchTextColors()
+	{
+		return true;
+	}
+
+	// ------------------------------------------------------ Values on brackets
+
+	@ConfigItem(
+		keyName = "showBarValues",
+		name = "Show values on brackets",
+		description = "Write each vital's value against its own bracket",
+		section = bracketValuesSection,
+		position = 0
+	)
+	default boolean showBarValues()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "hitpointsBarValue",
+		name = "Hitpoints",
+		description = "Write the hitpoints value against its bracket",
+		section = bracketValuesSection,
+		position = 1
+	)
+	default boolean hitpointsBarValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "prayerBarValue",
+		name = "Prayer",
+		description = "Write the prayer value against its bracket",
+		section = bracketValuesSection,
+		position = 2
+	)
+	default boolean prayerBarValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "runBarValue",
+		name = "Run energy",
+		description = "Write the run energy value against its bracket",
+		section = bracketValuesSection,
+		position = 3
+	)
+	default boolean runBarValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "specialBarValue",
+		name = "Special attack",
+		description = "Write the special attack value against its bracket",
+		section = bracketValuesSection,
+		position = 4
+	)
+	default boolean specialBarValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "barValueStyle",
+		name = "Style",
+		description = "What to write against each bracket: the value on its own, against its"
+			+ " maximum, as a percentage, or the value and percentage together",
+		section = bracketValuesSection,
+		position = 5
+	)
+	default ValueReadout barValueStyle()
+	{
+		return ValueReadout.CURRENT_MAX;
+	}
+
+	@Range(min = 6, max = 24)
+	@ConfigItem(
+		keyName = "barValueSize",
+		name = "Size",
+		description = "Size of the values written against the brackets, in pixels",
+		section = bracketValuesSection,
+		position = 6
+	)
+	default int barValueSize()
+	{
+		return 12;
+	}
+
+	@Range(min = 0, max = 60)
+	@ConfigItem(
+		keyName = "barValueDistance",
+		name = "Distance",
+		description = "How far each value sits outside its own bracket, in pixels."
+			+ " Which way that is follows the side the bracket is on",
+		section = bracketValuesSection,
+		position = 7
+	)
+	default int barValueDistance()
+	{
+		return 12;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "hitpointsValueX",
+		name = "Hitpoints nudge X",
+		description = "Moves the hitpoints value sideways from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 8
+	)
+	default int hitpointsValueX()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "hitpointsValueY",
+		name = "Hitpoints nudge Y",
+		description = "Moves the hitpoints value up or down from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 9
+	)
+	default int hitpointsValueY()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "prayerValueX",
+		name = "Prayer nudge X",
+		description = "Moves the prayer value sideways from where it would otherwise sit",
+		section = bracketValuesSection,
 		position = 10
+	)
+	default int prayerValueX()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "prayerValueY",
+		name = "Prayer nudge Y",
+		description = "Moves the prayer value up or down from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 11
+	)
+	default int prayerValueY()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "runValueX",
+		name = "Run energy nudge X",
+		description = "Moves the run energy value sideways from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 12
+	)
+	default int runValueX()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "runValueY",
+		name = "Run energy nudge Y",
+		description = "Moves the run energy value up or down from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 13
+	)
+	default int runValueY()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "specialValueX",
+		name = "Special attack nudge X",
+		description = "Moves the special attack value sideways from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 14
+	)
+	default int specialValueX()
+	{
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "specialValueY",
+		name = "Special attack nudge Y",
+		description = "Moves the special attack value up or down from where it would otherwise sit",
+		section = bracketValuesSection,
+		position = 15
+	)
+	default int specialValueY()
+	{
+		return 0;
+	}
+
+	// -------------------------------------------------------- Values in a row
+
+	@ConfigItem(
+		keyName = "showValueRow",
+		name = "Show values in a row",
+		description = "Gather every value into one line beside your character."
+			+ " Independent of the values on the brackets - have either, both or neither",
+		section = rowValuesSection,
+		position = 0
+	)
+	default boolean showValueRow()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "hitpointsRowValue",
+		name = "Hitpoints",
+		description = "Include hitpoints in the row",
+		section = rowValuesSection,
+		position = 1
+	)
+	default boolean hitpointsRowValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "prayerRowValue",
+		name = "Prayer",
+		description = "Include prayer in the row",
+		section = rowValuesSection,
+		position = 2
+	)
+	default boolean prayerRowValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "runRowValue",
+		name = "Run energy",
+		description = "Include run energy in the row",
+		section = rowValuesSection,
+		position = 3
+	)
+	default boolean runRowValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "specialRowValue",
+		name = "Special attack",
+		description = "Include special attack in the row",
+		section = rowValuesSection,
+		position = 4
+	)
+	default boolean specialRowValue()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "readout",
+		name = "Style",
+		description = "What the row writes: the value on its own, against its maximum, as a"
+			+ " percentage, or the value and percentage together",
+		section = rowValuesSection,
+		position = 5
 	)
 	default ValueReadout readout()
 	{
-		return ValueReadout.NONE;
+		return ValueReadout.CURRENT_MAX;
 	}
 
-	@Range(min = 0, max = 24)
+	@Range(min = 6, max = 24)
 	@ConfigItem(
 		keyName = "textSize",
-		name = "Text size",
-		description = "Size of the value text, in pixels. Zero removes the text without changing"
-			+ " what it was set to show",
-		section = extrasSection,
-		position = 11
+		name = "Size",
+		description = "Size of the row's text, in pixels",
+		section = rowValuesSection,
+		position = 6
 	)
 	default int textSize()
 	{
@@ -741,48 +1080,52 @@ public interface VitalsHudConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "textFont",
-		name = "Text font",
-		description = "Typeface for the value text and the target label",
-		section = extrasSection,
-		position = 12
+		keyName = "extrasPosition",
+		name = "Position",
+		description = "Whether the row sits below or above your character",
+		section = rowValuesSection,
+		position = 7
 	)
-	default TextFont textFont()
+	default ExtrasPosition extrasPosition()
 	{
-		return TextFont.RUNESCAPE_SMALL;
+		return ExtrasPosition.BELOW;
 	}
 
-	@ConfigItem(
-		keyName = "matchTextColors",
-		name = "Colour text to match",
-		description = "Write each value in its own bracket's colour. Switch off for plain white",
-		section = extrasSection,
-		position = 13
-	)
-	default boolean matchTextColors()
-	{
-		return true;
-	}
+	// ------------------------------------------------------------ Prayer icons
 
 	@ConfigItem(
 		keyName = "showPrayers",
 		name = "Show active prayers",
-		description = "A row of the prayers you currently have on",
-		section = extrasSection,
-		position = 14
+		description = "Icons for the prayers you currently have on",
+		section = prayersSection,
+		position = 0
 	)
 	default boolean showPrayers()
 	{
 		return false;
 	}
 
+	@ConfigItem(
+		keyName = "hideOverheadPrayers",
+		name = "Hide overheads",
+		description = "Leave out the prayers the game already draws over your head - the"
+			+ " protections, Retribution, Redemption and Smite - so the icons only tell you"
+			+ " what the overhead does not. Protect Item is kept, having no overhead",
+		section = prayersSection,
+		position = 1
+	)
+	default boolean hideOverheadPrayers()
+	{
+		return true;
+	}
+
 	@Range(min = 8, max = 32)
 	@ConfigItem(
 		keyName = "prayerChipSize",
-		name = "Prayer row size",
-		description = "Size of each entry in the active prayer row, in pixels",
-		section = extrasSection,
-		position = 15
+		name = "Icon size",
+		description = "Size of each prayer icon, in pixels",
+		section = prayersSection,
+		position = 2
 	)
 	default int prayerChipSize()
 	{
@@ -790,39 +1133,55 @@ public interface VitalsHudConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "showTargetBar",
-		name = "Show target bar",
-		description = "A bar for whatever you are fighting",
-		section = extrasSection,
-		position = 16
+		keyName = "prayerLayout",
+		name = "Layout",
+		description = "Attach the prayers to the prayer bracket - taking its side and running along"
+			+ " it - or leave them stacked with the value row",
+		section = prayersSection,
+		position = 3
 	)
-	default boolean showTargetBar()
+	default PrayerLayout prayerLayout()
 	{
-		return false;
+		return PrayerLayout.ATTACHED;
 	}
 
+	@Range(min = 0, max = 80)
 	@ConfigItem(
-		keyName = "targetLabel",
-		name = "Target label",
-		description = "What to write on the target bar",
-		section = extrasSection,
-		position = 17
+		keyName = "prayerDistance",
+		name = "Distance",
+		description = "How far the prayers sit outside the prayer bracket, in pixels."
+			+ " Which way that is follows the side the bracket is on",
+		section = prayersSection,
+		position = 4
 	)
-	default TargetLabel targetLabel()
+	default int prayerDistance()
 	{
-		return TargetLabel.NAME;
+		return 14;
 	}
 
-	@Alpha
+	@Range(min = -150, max = 150)
 	@ConfigItem(
-		keyName = "targetColor",
-		name = "Target colour",
-		description = "Fill colour of the target bar",
-		section = extrasSection,
-		position = 18
+		keyName = "prayerNudgeX",
+		name = "Nudge X",
+		description = "Moves the prayers sideways from where they would otherwise sit",
+		section = prayersSection,
+		position = 5
 	)
-	default Color targetColor()
+	default int prayerNudgeX()
 	{
-		return new Color(212, 84, 76);
+		return 0;
+	}
+
+	@Range(min = -150, max = 150)
+	@ConfigItem(
+		keyName = "prayerNudgeY",
+		name = "Nudge Y",
+		description = "Moves the prayers up or down from where they would otherwise sit",
+		section = prayersSection,
+		position = 6
+	)
+	default int prayerNudgeY()
+	{
+		return 0;
 	}
 }

@@ -60,6 +60,28 @@ final class ActivePrayers
 		return initials.toString();
 	}
 
+	/**
+	 * Whether the game already draws this prayer as an icon over your head.
+	 *
+	 * <p>Matched on the name rather than listed, so the ruinous equivalents and
+	 * anything added later are covered without a code change.
+	 */
+	static boolean isOverhead(Prayer prayer)
+	{
+		String name = prayer.name();
+
+		// Protect Item is deliberately absent: it protects an item on death but
+		// puts nothing over your head, so hiding it would lose the only place you
+		// could see it.
+		return name.contains("PROTECT_FROM")
+			|| name.contains("DAMPEN")
+			|| name.contains("RETRIBUTION")
+			|| name.contains("REDEMPTION")
+			|| name.contains("SMITE")
+			|| name.contains("WRATH")
+			|| name.contains("REBUKE");
+	}
+
 	static Color color(Prayer prayer)
 	{
 		String name = prayer.name();

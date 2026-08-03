@@ -19,9 +19,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
-import net.runelite.api.Actor;
 import net.runelite.api.Client;
-import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
@@ -40,8 +38,6 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 public class VitalsHudOverlay extends Overlay
 {
 	private static final int EXTRA_GAP = 4;
-	private static final int TARGET_BAR_WIDTH = 110;
-	private static final int TARGET_BAR_HEIGHT = 11;
 
 	/**
 	 * How far the poison and venom tints pull the hitpoints colour down.
@@ -124,6 +120,17 @@ public class VitalsHudOverlay extends Overlay
 	 * every frame and the list is at most four entries long.
 	 */
 	private final List<VitalType> segments = new ArrayList<>(VitalType.values().length);
+
+	/**
+	 * Values queued while the brackets are drawn and written afterwards, so they
+	 * take the readouts' opacity rather than the brackets'.
+	 */
+	private final List<BarLabel> barLabels = new ArrayList<>(VitalType.values().length);
+
+	/**
+	 * Where the prayer bracket sits this frame, for the column layout to hang off.
+	 */
+	private Rectangle2D prayerBounds;
 
 	/**
 	 * Last usable reading of how big a world unit is on screen, kept so a frame
@@ -210,6 +217,9 @@ public class VitalsHudOverlay extends Overlay
 		Map<BracketSide, Double> feet = footLengths(frame);
 		double clearance = thickness * 2.5d;
 
+		barLabels.clear();
+		prayerBounds = null;
+
 		for (VitalType type : segments)
 		{
 			if (hidden && !holdAll && type != VitalType.PRAYER)
@@ -227,9 +237,19 @@ public class VitalsHudOverlay extends Overlay
 
 			drawBracket(graphics, bracket, thickness, glow, type, anyLow,
 				fillRange(bracket, side, foot, feet, clearance));
+
+			if (type == VitalType.PRAYER)
+			{
+				prayerBounds = bounds;
+			}
+
+			if (config.showBarValues())
+			{
+				queueBarValue(type, bounds, side);
+			}
 		}
 
-		drawExtras(graphics, local, frame);
+		drawExtras(graphics, frame);
 
 		graphics.setComposite(previousComposite);
 		graphics.setRenderingHints(previousHints);
@@ -451,6 +471,119 @@ public class VitalsHudOverlay extends Overlay
 			feet.getY() - height,
 			width,
 			height);
+	}
+
+	/**
+	 * Notes a vital's value against the middle of its own bracket, to be written
+	 * once the brackets are done.
+	 */
+	private void queueBarValue(VitalType type, Rectangle2D bounds, BracketSide side)
+	{
+		VitalsHudPlugin.Reading reading = plugin.reading(type);
+		if (reading == null || !showsBarValue(type))
+		{
+			return;
+		}
+
+		String value = config.barValueStyle().format(reading.current, reading.max);
+		if (value == null)
+		{
+			return;
+		}
+
+		// The middle of the bracket's long side, which is the part that reads as
+		// belonging to that vital rather than to the frame as a whole.
+		double x;
+		double y;
+
+		switch (side)
+		{
+			case LEFT:
+				x = bounds.getMinX();
+				y = bounds.getCenterY();
+				break;
+			case RIGHT:
+				x = bounds.getMaxX();
+				y = bounds.getCenterY();
+				break;
+			case TOP:
+				x = bounds.getCenterX();
+				y = bounds.getMinY();
+				break;
+			default:
+				x = bounds.getCenterX();
+				y = bounds.getMaxY();
+				break;
+		}
+
+		// Pushed away from the character along whichever side the bracket took, so
+		// moving a vital to another side carries its value with it.
+		int distance = config.barValueDistance();
+
+		barLabels.add(new BarLabel(value,
+			config.matchTextColors() ? configuredColor(type) : Color.WHITE,
+			(int) Math.round(x) + outwardX(side, distance) + valueNudgeX(type),
+			(int) Math.round(y) + outwardY(side, distance) + valueNudgeY(type)));
+	}
+
+	/**
+	 * Which way is away from the character for a bracket on this side. Flat
+	 * brackets have no sideways outward, and uprights none vertically.
+	 */
+	private static int outwardX(BracketSide side, int distance)
+	{
+		switch (side)
+		{
+			case LEFT:
+				return -distance;
+			case RIGHT:
+				return distance;
+			default:
+				return 0;
+		}
+	}
+
+	private static int outwardY(BracketSide side, int distance)
+	{
+		switch (side)
+		{
+			case TOP:
+				return -distance;
+			case BOTTOM:
+				return distance;
+			default:
+				return 0;
+		}
+	}
+
+	private int valueNudgeX(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsValueX();
+			case PRAYER:
+				return config.prayerValueX();
+			case RUN:
+				return config.runValueX();
+			default:
+				return config.specialValueX();
+		}
+	}
+
+	private int valueNudgeY(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsValueY();
+			case PRAYER:
+				return config.prayerValueY();
+			case RUN:
+				return config.runValueY();
+			default:
+				return config.specialValueY();
+		}
 	}
 
 	/**
@@ -740,7 +873,7 @@ public class VitalsHudOverlay extends Overlay
 	 * <p>They also carry their own opacity instead of the brackets', so a faded
 	 * resting HUD does not drag the icons down with it.
 	 */
-	private void drawExtras(Graphics2D graphics, Player local, Rectangle2D frame)
+	private void drawExtras(Graphics2D graphics, Rectangle2D frame)
 	{
 		boolean below = config.extrasPosition() == ExtrasPosition.BELOW;
 		int centerX = (int) frame.getCenterX();
@@ -751,7 +884,7 @@ public class VitalsHudOverlay extends Overlay
 			Math.min(1f, config.extrasOpacity() / 100f)));
 
 		int size = config.textSize();
-		if (size > 0 && config.readout() != ValueReadout.NONE)
+		if (config.showValueRow() && size > 0 && config.readout() != ValueReadout.NONE)
 		{
 			if (drawReadout(graphics, centerX, below ? y + size : y, size))
 			{
@@ -759,21 +892,77 @@ public class VitalsHudOverlay extends Overlay
 			}
 		}
 
-		if (config.showTargetBar())
-		{
-			if (drawTargetBar(graphics, local, centerX, below ? y : y - TARGET_BAR_HEIGHT))
-			{
-				y += below ? TARGET_BAR_HEIGHT + EXTRA_GAP : -(TARGET_BAR_HEIGHT + EXTRA_GAP);
-			}
-		}
-
-		if (config.showPrayers())
+		if (config.showPrayers() && config.prayerLayout() == PrayerLayout.READOUTS)
 		{
 			int chip = config.prayerChipSize();
-			drawPrayerRow(graphics, centerX, below ? y : y - chip, chip);
+			drawPrayers(graphics, centerX, below ? y : y - chip, chip, false);
 		}
 
+		drawBarValues(graphics);
+		drawAttachedPrayers(graphics);
+
 		graphics.setComposite(previous);
+	}
+
+	private void drawBarValues(Graphics2D graphics)
+	{
+		for (BarLabel label : barLabels)
+		{
+			drawCentered(graphics, label.text, label.x, label.y, label.color, config.barValueSize());
+		}
+	}
+
+	/**
+	 * The prayers attached to the prayer bracket: alongside an upright as a
+	 * column, above or below a flat one as a row, and always on the outside.
+	 */
+	private void drawAttachedPrayers(Graphics2D graphics)
+	{
+		if (!config.showPrayers() || config.prayerLayout() != PrayerLayout.ATTACHED
+			|| prayerBounds == null)
+		{
+			return;
+		}
+
+		List<Prayer> active = visiblePrayers();
+		if (active.isEmpty())
+		{
+			return;
+		}
+
+		BracketSide side = config.prayerSide();
+
+		// Running along the bracket means stacking down an upright and across a
+		// flat one, so the prayers follow the bracket wherever it is put.
+		boolean vertical = side.isUpright();
+
+		int chip = config.prayerChipSize();
+		int gap = Math.max(3, chip / 4);
+		int span = active.size() * (chip + gap) - gap;
+
+		double anchorX = side == BracketSide.LEFT ? prayerBounds.getMinX()
+			: side == BracketSide.RIGHT ? prayerBounds.getMaxX() : prayerBounds.getCenterX();
+		double anchorY = side == BracketSide.TOP ? prayerBounds.getMinY()
+			: side == BracketSide.BOTTOM ? prayerBounds.getMaxY() : prayerBounds.getCenterY();
+
+		int distance = config.prayerDistance();
+
+		int x = (int) Math.round(anchorX) + outwardX(side, distance) + config.prayerNudgeX();
+		int y = (int) Math.round(anchorY) + outwardY(side, distance) + config.prayerNudgeY();
+
+		// The stack is centred on the bracket along its own run, and pushed clear
+		// of it across the other axis.
+		if (vertical)
+		{
+			y -= span / 2;
+			x += side == BracketSide.LEFT ? -chip / 2 : chip / 2;
+		}
+		else
+		{
+			y -= chip / 2;
+		}
+
+		drawPrayers(graphics, x, y, chip, vertical);
 	}
 
 	/**
@@ -793,7 +982,7 @@ public class VitalsHudOverlay extends Overlay
 		for (VitalType type : segments)
 		{
 			VitalsHudPlugin.Reading reading = plugin.reading(type);
-			if (reading == null)
+			if (reading == null || !showsRowValue(type))
 			{
 				continue;
 			}
@@ -832,11 +1021,7 @@ public class VitalsHudOverlay extends Overlay
 		{
 			String value = values.get(i);
 
-			graphics.setColor(Color.BLACK);
-			graphics.drawString(value, x + 1, y + 1);
-			graphics.setColor(colors.get(i));
-			graphics.drawString(value, x, y);
-
+			drawText(graphics, value, x, y, colors.get(i));
 			x += metrics.stringWidth(value) + spacing;
 		}
 
@@ -860,63 +1045,18 @@ public class VitalsHudOverlay extends Overlay
 				: RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 	}
 
-	private boolean drawTargetBar(Graphics2D graphics, Player local, int centerX, int y)
-	{
-		Actor target = local.getInteracting();
-		if (!(target instanceof NPC))
-		{
-			return false;
-		}
-
-		NPC npc = (NPC) target;
-		int ratio = npc.getHealthRatio();
-		int healthScale = npc.getHealthScale();
-
-		// An untouched monster publishes no health, so it reads as full rather
-		// than as an empty bar.
-		float health = ratio < 0 || healthScale <= 0 ? 1f : Math.min(1f, ratio / (float) healthScale);
-
-		int width = TARGET_BAR_WIDTH;
-		int height = TARGET_BAR_HEIGHT;
-		int x = centerX - width / 2;
-
-		fillRounded(graphics, x, y, width, height, config.trackColor());
-		fillRounded(graphics, x, y, Math.round(width * health), height, config.targetColor());
-
-		String label = targetLabel(npc, health);
-		if (label != null)
-		{
-			drawCentered(graphics, label, centerX, y + height - 2, Color.WHITE,
-				Math.min(config.textSize(), height));
-		}
-
-		return true;
-	}
-
-	private String targetLabel(NPC npc, float health)
-	{
-		String percent = Math.round(health * 100f) + "%";
-
-		switch (config.targetLabel())
-		{
-			case NAME:
-				return npc.getName();
-			case PERCENT:
-				return percent;
-			case BOTH:
-				return npc.getName() == null ? percent : npc.getName() + "  " + percent;
-			default:
-				return null;
-		}
-	}
 
 	/**
 	 * The prayers currently on, drawn with the game's own icons where it has one
 	 * and a lettered chip where it does not.
 	 */
-	private void drawPrayerRow(Graphics2D graphics, int centerX, int y, int size)
+	/**
+	 * @param centerX centre of the row, or of each entry when stacked vertically
+	 * @param y       top of the first entry
+	 */
+	private void drawPrayers(Graphics2D graphics, int centerX, int y, int size, boolean vertical)
 	{
-		List<Prayer> active = plugin.getActivePrayers();
+		List<Prayer> active = visiblePrayers();
 		if (active.isEmpty())
 		{
 			return;
@@ -924,7 +1064,8 @@ public class VitalsHudOverlay extends Overlay
 
 		int gap = Math.max(3, size / 4);
 		int spacing = size + gap;
-		int x = centerX - (active.size() * spacing - gap) / 2;
+
+		int x = vertical ? centerX - size / 2 : centerX - (active.size() * spacing - gap) / 2;
 
 		Font previous = graphics.getFont();
 		graphics.setFont(FontManager.getRunescapeSmallFont().deriveFont(Font.BOLD, size * 0.62f));
@@ -943,10 +1084,36 @@ public class VitalsHudOverlay extends Overlay
 				drawPrayerChip(graphics, prayer, x, y, size, metrics);
 			}
 
-			x += spacing;
+			if (vertical)
+			{
+				y += spacing;
+			}
+			else
+			{
+				x += spacing;
+			}
 		}
 
 		graphics.setFont(previous);
+	}
+
+	/**
+	 * A value waiting to be written beside its bracket.
+	 */
+	private static final class BarLabel
+	{
+		final String text;
+		final Color color;
+		final int x;
+		final int y;
+
+		BarLabel(String text, Color color, int x, int y)
+		{
+			this.text = text;
+			this.color = color;
+			this.x = x;
+			this.y = y;
+		}
 	}
 
 	/**
@@ -1005,15 +1172,30 @@ public class VitalsHudOverlay extends Overlay
 		graphics.drawString(label, textX, textY);
 	}
 
-	private void fillRounded(Graphics2D graphics, int x, int y, int width, int height, Color color)
+	/**
+	 * The prayers to show, which by default leaves out the ones the game already
+	 * draws over your head so the icons are not saying the same thing twice.
+	 */
+	private List<Prayer> visiblePrayers()
 	{
-		if (width <= 0)
+		List<Prayer> active = plugin.getActivePrayers();
+
+		if (!config.hideOverheadPrayers())
 		{
-			return;
+			return active;
 		}
 
-		graphics.setColor(color);
-		graphics.fill(new RoundRectangle2D.Float(x, y, width, height, height / 2f, height / 2f));
+		List<Prayer> visible = new ArrayList<>(active.size());
+
+		for (Prayer prayer : active)
+		{
+			if (!ActivePrayers.isOverhead(prayer))
+			{
+				visible.add(prayer);
+			}
+		}
+
+		return visible;
 	}
 
 	private void drawCentered(Graphics2D graphics, String text, int centerX, int y, Color color, int size)
@@ -1023,15 +1205,44 @@ public class VitalsHudOverlay extends Overlay
 		applyFont(graphics, size);
 
 		FontMetrics metrics = graphics.getFontMetrics();
-		int x = centerX - metrics.stringWidth(text) / 2;
-
-		graphics.setColor(Color.BLACK);
-		graphics.drawString(text, x + 1, y + 1);
-		graphics.setColor(color);
-		graphics.drawString(text, x, y);
+		drawText(graphics, text, centerX - metrics.stringWidth(text) / 2, y, color);
 
 		graphics.setFont(previousFont);
 		graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, previousHint);
+	}
+
+	/**
+	 * Writes a value with a dark outline behind it.
+	 *
+	 * <p>The outline is laid down by drawing the same text in every direction
+	 * around the centre, which is crude but the only way to outline a string in
+	 * Java2D without building a glyph outline for it. The offsets are kept inside
+	 * a circle so a thick setting stays round rather than turning square, and the
+	 * corners of the square are skipped, which halves the work.
+	 */
+	private void drawText(Graphics2D graphics, String text, int x, int y, Color color)
+	{
+		int outline = config.textOutline();
+
+		if (outline > 0)
+		{
+			double limit = (outline + 0.5d) * (outline + 0.5d);
+			graphics.setColor(config.textOutlineColor());
+
+			for (int dx = -outline; dx <= outline; dx++)
+			{
+				for (int dy = -outline; dy <= outline; dy++)
+				{
+					if ((dx != 0 || dy != 0) && dx * dx + dy * dy <= limit)
+					{
+						graphics.drawString(text, x + dx, y + dy);
+					}
+				}
+			}
+		}
+
+		graphics.setColor(color);
+		graphics.drawString(text, x, y);
 	}
 
 	// ------------------------------------------------------- Per-vital settings
@@ -1063,6 +1274,36 @@ public class VitalsHudOverlay extends Overlay
 				return config.runThreshold();
 			default:
 				return config.specialThreshold();
+		}
+	}
+
+	private boolean showsBarValue(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsBarValue();
+			case PRAYER:
+				return config.prayerBarValue();
+			case RUN:
+				return config.runBarValue();
+			default:
+				return config.specialBarValue();
+		}
+	}
+
+	private boolean showsRowValue(VitalType type)
+	{
+		switch (type)
+		{
+			case HITPOINTS:
+				return config.hitpointsRowValue();
+			case PRAYER:
+				return config.prayerRowValue();
+			case RUN:
+				return config.runRowValue();
+			default:
+				return config.specialRowValue();
 		}
 	}
 

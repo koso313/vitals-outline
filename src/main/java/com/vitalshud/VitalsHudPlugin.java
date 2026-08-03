@@ -91,7 +91,9 @@ public class VitalsHudPlugin extends Plugin
 		"bodyFit", "bodyWidth", "bodyHeight", "roundness", "outlineShape",
 		"startAngle", "segmentGap", "expand", "mirrorWithCamera",
 		"scaleWithZoom", "scaleWithCharacter", "useModelOutline", "modelTrim",
-		"swingTimer", "swingTimerColor"
+		"swingTimer", "swingTimerColor",
+		"barValueDirection", "prayerDirection",
+		"showTargetBar", "targetLabel", "targetColor"
 	};
 
 	@Inject
@@ -152,8 +154,14 @@ public class VitalsHudPlugin extends Plugin
 
 	private boolean holyWrench;
 
-	private long lastCombatMillis = Long.MIN_VALUE;
-	private long lastDamageMillis = Long.MIN_VALUE;
+	/**
+	 * Zero rather than {@link Long#MIN_VALUE}: subtracting the latter from the
+	 * clock overflows, and the negative result read as "no time has passed", so
+	 * anyone who had not fought yet counted as permanently in combat and the
+	 * out-of-combat hide never fired.
+	 */
+	private long lastCombatMillis;
+	private long lastDamageMillis;
 
 	@Override
 	protected void startUp()
