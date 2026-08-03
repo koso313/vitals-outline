@@ -103,7 +103,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color hitpointsColor()
 	{
-		return new Color(242, 122, 122);
+		return new Color(255, 0, 0);
 	}
 
 	@Range(min = 0, max = 100)
@@ -166,7 +166,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default BracketSide prayerSide()
 	{
-		return BracketSide.RIGHT;
+		return BracketSide.LEFT;
 	}
 
 	@ConfigItem(
@@ -191,7 +191,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color runColor()
 	{
-		return new Color(238, 226, 138);
+		return new Color(255, 255, 0);
 	}
 
 	@Range(min = 0, max = 100)
@@ -241,7 +241,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default Color specialColor()
 	{
-		return new Color(198, 154, 242);
+		return new Color(0, 255, 0);
 	}
 
 	@Range(min = 0, max = 100)
@@ -551,7 +551,7 @@ public interface VitalsHudConfig extends Config
 	)
 	default int pulseStrength()
 	{
-		return 60;
+		return 100;
 	}
 
 	@ConfigItem(

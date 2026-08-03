@@ -214,6 +214,7 @@ public class VitalsHudOverlay extends Overlay
 		boolean anyLow = config.alertMode() == AlertMode.HUD && anyLow();
 
 		Map<BracketSide, Integer> placed = new EnumMap<>(BracketSide.class);
+		Map<BracketSide, Integer> sharing = sideCounts();
 		Map<BracketSide, Double> feet = footLengths(frame);
 		double clearance = thickness * 2.5d;
 
@@ -231,7 +232,11 @@ public class VitalsHudOverlay extends Overlay
 			int stacked = placed.merge(side, 1, Integer::sum) - 1;
 
 			Rectangle2D bounds = bracketFrame(frame, side, clearance, stacked);
-			double foot = feet.get(side);
+
+			// Brackets sharing a side lose their returns. Nested returns turn a
+			// stack into a staircase of hooks; plain lines read as parallel bars,
+			// which is the only sensible thing several vitals on one side can be.
+			double foot = sharing.get(side) > 1 ? 0d : feet.get(side);
 
 			Shape bracket = OutlineRenderer.bracket(bounds, side, foot, config.cornerRadius() * scale);
 
@@ -609,6 +614,26 @@ public class VitalsHudOverlay extends Overlay
 			default:
 				return config.specialValueY();
 		}
+	}
+
+	/**
+	 * How many brackets each side is carrying.
+	 */
+	private Map<BracketSide, Integer> sideCounts()
+	{
+		Map<BracketSide, Integer> counts = new EnumMap<>(BracketSide.class);
+
+		for (BracketSide side : BracketSide.values())
+		{
+			counts.put(side, 0);
+		}
+
+		for (VitalType type : segments)
+		{
+			counts.merge(side(type), 1, Integer::sum);
+		}
+
+		return counts;
 	}
 
 	/**
