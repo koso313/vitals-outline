@@ -331,6 +331,14 @@ public class VitalsHudOverlay extends Overlay
 	{
 		Color color = configuredColor(type);
 
+		// A weapon with nothing to spend the bar on makes the bar meaningless, so
+		// it reads as unavailable rather than as a vital worth watching.
+		if (type == VitalType.SPECIAL && config.greyOutNoSpecial() && config.specReadyFromWeapon()
+			&& plugin.getSpecialCost() <= 0)
+		{
+			return config.specialIdleColor();
+		}
+
 		if (type == VitalType.HITPOINTS)
 		{
 			if (config.poisonTint())
@@ -363,26 +371,43 @@ public class VitalsHudOverlay extends Overlay
 				color = config.alertWarningColor();
 			}
 
+			// The pulse dips below the configured brightness rather than rising
+			// above it, so raising the strength never makes an alert wash out.
 			color = OutlineRenderer.blend(color, Color.WHITE,
-				config.alertBrighten() / 100f * (config.alertPulse() ? pulse() : 1f));
+				config.alertBrighten() / 100f * (config.alertPulse() ? swing() : 1f));
 		}
 		else if (type == VitalType.SPECIAL && config.specReadyPulse()
-			&& reading.current >= config.specReadyAt())
+			&& reading.current >= specReadyAt())
 		{
-			color = OutlineRenderer.blend(color, Color.WHITE, 0.5f * pulse());
+			color = OutlineRenderer.blend(color, Color.WHITE, strength() * wave());
 		}
 
 		return color;
 	}
 
 	/**
-	 * A 0..1 wave used to fade alerts in and out. Driven by the clock rather than
-	 * frame count so the rate does not follow the frame rate.
+	 * A 0..1 wave. Driven by the clock rather than frame count so the rate does
+	 * not follow the frame rate.
 	 */
-	private static float pulse()
+	private static float wave()
 	{
 		double phase = System.currentTimeMillis() % PULSE_PERIOD / PULSE_PERIOD;
 		return (float) (0.5d + 0.5d * Math.sin(phase * 2d * Math.PI));
+	}
+
+	private float strength()
+	{
+		return config.pulseStrength() / 100f;
+	}
+
+	/**
+	 * The wave scaled to the configured strength and lifted so it peaks at one.
+	 * At zero strength it holds steady; at full strength it swings the whole way.
+	 */
+	private float swing()
+	{
+		float strength = strength();
+		return 1f - strength + strength * wave();
 	}
 
 	/**
@@ -1275,6 +1300,18 @@ public class VitalsHudOverlay extends Overlay
 			default:
 				return config.specialThreshold();
 		}
+	}
+
+	/**
+	 * The special attack energy that counts as ready: what the weapon in your hand
+	 * would actually spend, falling back to the fixed percentage when that weapon
+	 * is not in the table.
+	 */
+	private int specReadyAt()
+	{
+		int cost = plugin.getSpecialCost();
+
+		return config.specReadyFromWeapon() && cost > 0 ? cost : config.specReadyAt();
 	}
 
 	private boolean showsBarValue(VitalType type)

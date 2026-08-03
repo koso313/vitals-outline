@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
 import net.runelite.api.Client;
+import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.GameState;
 import net.runelite.api.Hitsplat;
 import net.runelite.api.Item;
@@ -155,6 +156,13 @@ public class VitalsHudPlugin extends Plugin
 	private boolean holyWrench;
 
 	/**
+	 * What the equipped weapon's special attack costs, or 0 when it has none the
+	 * table knows about.
+	 */
+	@Getter
+	private int specialCost;
+
+	/**
 	 * Zero rather than {@link Long#MIN_VALUE}: subtracting the latter from the
 	 * clock overflows, and the negative result read as "no time has passed", so
 	 * anyone who had not fought yet counted as permanently in combat and the
@@ -176,7 +184,7 @@ public class VitalsHudPlugin extends Plugin
 
 		clientThread.invoke(() ->
 		{
-			updateHolyWrench();
+			updateEquipment();
 			refresh();
 		});
 	}
@@ -247,7 +255,7 @@ public class VitalsHudPlugin extends Plugin
 	{
 		if (event.getContainerId() == InventoryID.WORN)
 		{
-			updateHolyWrench();
+			updateEquipment();
 		}
 	}
 
@@ -471,14 +479,26 @@ public class VitalsHudPlugin extends Plugin
 		}
 	}
 
-	private void updateHolyWrench()
+	/**
+	 * Reads the two things worn equipment tells us: whether a holy wrench is on,
+	 * and what the weapon's special attack costs.
+	 */
+	private void updateEquipment()
 	{
 		holyWrench = false;
+		specialCost = 0;
 
 		ItemContainer equipment = client.getItemContainer(InventoryID.WORN);
 		if (equipment == null)
 		{
 			return;
+		}
+
+		Item weapon = equipment.getItem(EquipmentInventorySlot.WEAPON.getSlotIdx());
+		if (weapon != null && weapon.getId() > 0)
+		{
+			specialCost = SpecialAttacks.cost(
+				itemManager.getItemComposition(weapon.getId()).getName());
 		}
 
 		for (Item item : equipment.getItems())

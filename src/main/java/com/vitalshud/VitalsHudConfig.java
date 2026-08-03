@@ -281,17 +281,59 @@ public interface VitalsHudConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "specReadyFromWeapon",
+		name = "Ready when the weapon can spec",
+		description = "Take the level that counts as ready from what your equipped weapon's special"
+			+ " attack actually costs, rather than a fixed percentage."
+			+ " Weapons the plugin does not know fall back to the percentage below",
+		section = segmentsSection,
+		position = 15
+	)
+	default boolean specReadyFromWeapon()
+	{
+		return true;
+	}
+
 	@Range(min = 25, max = 100)
 	@ConfigItem(
 		keyName = "specReadyAt",
 		name = "Spec ready at (%)",
-		description = "Special attack energy that counts as ready",
+		description = "Special attack energy that counts as ready, used when the weapon's own cost"
+			+ " is not known or the setting above is off",
 		section = segmentsSection,
-		position = 15
+		position = 16
 	)
 	default int specReadyAt()
 	{
 		return 100;
+	}
+
+	@ConfigItem(
+		keyName = "greyOutNoSpecial",
+		name = "Grey out with no special",
+		description = "Dim the special attack bracket while the weapon in your hand has no special"
+			+ " attack. Follows the same weapon list as the setting above, so a weapon the plugin"
+			+ " has not heard of reads as having none",
+		section = segmentsSection,
+		position = 17
+	)
+	default boolean greyOutNoSpecial()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "specialIdleColor",
+		name = "No-special colour",
+		description = "Colour the special attack bracket takes while your weapon has no special",
+		section = segmentsSection,
+		position = 18
+	)
+	default Color specialIdleColor()
+	{
+		return new Color(120, 120, 125);
 	}
 
 	// ----------------------------------------------------------------- Outline
@@ -497,12 +539,27 @@ public interface VitalsHudConfig extends Config
 		return true;
 	}
 
+	@Range(min = 0, max = 100)
+	@ConfigItem(
+		keyName = "pulseStrength",
+		name = "Pulse strength (%)",
+		description = "How hard a pulse swings. Raise it for a pulse that is hard to miss, lower it"
+			+ " for a gentler one; zero holds steady instead of pulsing."
+			+ " Applies to the low-vital alert and the spec-ready pulse alike",
+		section = alertsSection,
+		position = 3
+	)
+	default int pulseStrength()
+	{
+		return 60;
+	}
+
 	@ConfigItem(
 		keyName = "alertUseWarningColor",
 		name = "Use warning colour",
 		description = "Also flip the segment to a warning colour once it is low",
 		section = alertsSection,
-		position = 3
+		position = 4
 	)
 	default boolean alertUseWarningColor()
 	{
@@ -515,7 +572,7 @@ public interface VitalsHudConfig extends Config
 		name = "Warning colour",
 		description = "Colour a low segment flips to",
 		section = alertsSection,
-		position = 4
+		position = 5
 	)
 	default Color alertWarningColor()
 	{
@@ -528,7 +585,7 @@ public interface VitalsHudConfig extends Config
 		description = "Sound once each time a vital crosses its threshold on the way down."
 			+ " It does not repeat until the vital has recovered",
 		section = alertsSection,
-		position = 5
+		position = 6
 	)
 	default boolean alertSound()
 	{
